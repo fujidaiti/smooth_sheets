@@ -362,5 +362,39 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'initialOffset is preserved when another snap point resolves to '
+      'the same position',
+      (tester) async {
+        Widget boilerplate({required double contentHeight}) {
+          return SheetViewport(
+            child: Sheet(
+              key: Key('sheet'),
+              initialOffset: SheetOffset(1),
+              snapGrid: SheetSnapGrid(
+                snaps: [SheetOffset(1), SheetOffset.absolute(300)],
+              ),
+              child: SizedBox.fromSize(
+                size: Size.fromHeight(contentHeight),
+              ),
+            ),
+          );
+        }
+
+        await tester.pumpWidget(boilerplate(contentHeight: 300));
+        expect(tester.getRect(find.byId('sheet')).top, 300);
+
+        await tester.pumpWidget(boilerplate(contentHeight: 500));
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(find.byId('sheet')).top,
+          100,
+          reason:
+              'Sheet should stay at SheetOffset(1) rather than '
+              'SheetOffset.absolute(300)',
+        );
+      },
+    );
   });
 }

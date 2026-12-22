@@ -9,6 +9,7 @@ import 'package:meta/meta.dart';
 import 'drag.dart';
 import 'model.dart';
 import 'physics.dart';
+import 'snap_grid.dart';
 
 @internal
 @optionalTypeArgs
@@ -160,11 +161,19 @@ class InitialSheetActivity<T extends SheetModel> extends SheetActivity<T> {
   }
 
   SheetOffset _effectiveInitialOffset(ViewportLayout layout) {
-    return owner.snapGrid.getSnapOffset(
-      layout,
-      preferredInitialOffset.resolve(layout),
-      0,
-    );
+    final preferred = preferredInitialOffset.resolve(layout);
+    final snapGrid = owner.snapGrid;
+    final snap = snapGrid.getSnapOffset(layout, preferred, 0);
+
+    // Several snaps may resolve to the same position in this layout.
+    // Keep the preferred one, as they may diverge in the next layout.
+    if (snapGrid is MultiSnapGrid &&
+        snapGrid.snaps.contains(preferredInitialOffset) &&
+        snap.resolve(layout) == preferred) {
+      return preferredInitialOffset;
+    } else {
+      return snap;
+    }
   }
 }
 
