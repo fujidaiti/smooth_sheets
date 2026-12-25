@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/gestures.dart';
+import 'package:meta/meta.dart';
 
 import 'model.dart';
 
@@ -29,6 +30,31 @@ abstract interface class SheetSnapGrid {
 
   /// Returns the minimum and maximum offsets.
   (SheetOffset, SheetOffset) getBoundaries(ViewportLayout layout);
+}
+
+@internal
+extension SheetSnapGridV2 on SheetSnapGrid {
+  /// Same as [getSnapOffset], but returns [preferred] if it is one of
+  /// the snap points and overlaps the resulting one in this [layout].
+  ///
+  /// Overlapping snap points may diverge in a later layout, so it matters
+  /// which one the sheet follows.
+  // TODO(#676): Replace this with SheetSnapGrid.getSnapOffset in v2.
+  SheetOffset getSnapOffsetV2(
+    ViewportLayout layout,
+    double offset,
+    double velocity, {
+    SheetOffset? preferred,
+  }) {
+    final self = this;
+    final snap = getSnapOffset(layout, offset, velocity);
+    return preferred != null &&
+            self is MultiSnapGrid &&
+            self.snaps.contains(preferred) &&
+            preferred.resolve(layout) == snap.resolve(layout)
+        ? preferred
+        : snap;
+  }
 }
 
 class SingleSnapGrid implements SheetSnapGrid {
