@@ -733,4 +733,88 @@ void main() {
       expect(result, (SheetOffset.absolute(0), SheetOffset.absolute(750)));
     });
   });
+
+  group('getSnapOffsetV2', () {
+    // SheetOffset(1) and SheetOffset.absolute(500) overlap in the testLayout.
+    const multiSnapGrid = MultiSnapGrid(
+      snaps: [
+        SheetOffset.absolute(200),
+        SheetOffset(1),
+        SheetOffset.absolute(500),
+      ],
+    );
+
+    test('MultiSnapGrid: returns the preferred one of overlapping snaps', () {
+      for (final preferred in [SheetOffset(1), SheetOffset.absolute(500)]) {
+        final result = multiSnapGrid.getSnapOffsetV2(
+          testLayout,
+          500,
+          0,
+          preferred: preferred,
+        );
+        expect(result, preferred);
+      }
+    });
+
+    test('MultiSnapGrid: ignores a preferred snap that does not overlap '
+        'the resulting one', () {
+      final result = multiSnapGrid.getSnapOffsetV2(
+        testLayout,
+        200,
+        0,
+        preferred: SheetOffset(1),
+      );
+      expect(result, SheetOffset.absolute(200));
+    });
+
+    test('MultiSnapGrid: ignores a preferred offset that is not a snap', () {
+      final result =
+          const MultiSnapGrid(
+            snaps: [SheetOffset.absolute(200), SheetOffset(1)],
+          ).getSnapOffsetV2(
+            testLayout,
+            500,
+            0,
+            preferred: SheetOffset.absolute(500),
+          );
+      expect(result, SheetOffset(1));
+    });
+
+    test('SteplessSnapGrid: returns the preferred one of '
+        'overlapping boundaries', () {
+      const minOffset = SheetOffset.absolute(500);
+      const maxOffset = SheetOffset(1);
+      for (final preferred in [minOffset, maxOffset]) {
+        final result = const SteplessSnapGrid(
+          minOffset: minOffset,
+          maxOffset: maxOffset,
+        ).getSnapOffsetV2(testLayout, 500, 0, preferred: preferred);
+        expect(result, preferred);
+      }
+    });
+
+    test('SteplessSnapGrid: ignores a preferred offset that is not '
+        'a boundary', () {
+      final result = const SteplessSnapGrid().getSnapOffsetV2(
+        testLayout,
+        500,
+        0,
+        preferred: SheetOffset.absolute(500),
+      );
+      expect(result, SheetOffset(1));
+    });
+
+    test('SingleSnapGrid: always returns its snap', () {
+      final result =
+          const SingleSnapGrid(
+            snap: SheetOffset(1),
+          ).getSnapOffsetV2(
+            testLayout,
+            500,
+            0,
+            preferred: SheetOffset.absolute(500),
+          );
+      expect(result, SheetOffset(1));
+    });
+  });
 }

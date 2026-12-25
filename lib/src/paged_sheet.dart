@@ -370,14 +370,24 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
     _currentEntry = entry;
     didChangeInternalStateOfEntry(entry);
     if (entry._contentSize != null) {
-      goIdle(
-        targetOffset: entry.snapGrid.getSnapOffsetV2(
-          this,
-          offset,
-          0,
-          preferred: entry._lastSettledOffset ?? entry.initialOffset,
-        ),
+      // The new route may not be laid out at its final size yet, so the current
+      // layout can't be used to determine the final sheet offset.
+      final finalLayout = copyWith(contentSize: entry._contentSize);
+      final preferred = entry._lastSettledOffset ?? entry.initialOffset;
+      final targetOffset = entry.snapGrid.getSnapOffsetV2(
+        finalLayout,
+        preferred.resolve(finalLayout),
+        0,
+        preferred: preferred,
       );
+      goIdle(targetOffset: targetOffset);
+
+      // The offset is not updated yet if there was no transition animation.
+      final newOffset = targetOffset.resolve(finalLayout);
+      if (newOffset != offset) {
+        offset = newOffset;
+        didUpdateMetrics();
+      }
     } else {
       // The new route size is not yet available, so we cannot determine the
       // final sheet offset here. This can occur when the initial route is

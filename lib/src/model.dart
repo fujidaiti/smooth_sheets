@@ -311,9 +311,19 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
   SheetActivity get activity => _activity!;
   SheetActivity? _activity;
 
+  /// The offset at which the sheet most recently settled,
+  /// or null if it has never settled.
+  ///
+  /// Used to keep following the same snap point when it overlaps others.
+  SheetOffset? get lastSettledOffset => _lastSettledOffset;
+  SheetOffset? _lastSettledOffset;
+
   @mustCallSuper
   @protected
   void beginActivity(SheetActivity activity) {
+    if (activity is IdleSheetActivity) {
+      _lastSettledOffset = activity.targetOffset;
+    }
     final oldActivity = _activity;
     // Update the current activity before initialization.
     _activity = activity;
@@ -427,12 +437,23 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
   void goIdle({SheetOffset? targetOffset}) {
     beginActivity(
       IdleSheetActivity(
-        targetOffset: targetOffset ?? snapGrid.getSnapOffset(this, offset, 0),
+        targetOffset:
+            targetOffset ??
+            snapGrid.getSnapOffsetV2(
+              this,
+              offset,
+              0,
+              preferred: lastSettledOffset,
+            ),
       ),
     );
   }
 
-  void goBallistic(double velocity) {
+  /// Settles the sheet to a snap point determined by the [physics].
+  ///
+  /// If the sheet is already there and that snap point overlaps others,
+  /// the sheet follows [preferred], or [lastSettledOffset] if it is null.
+  void goBallistic(double velocity, {SheetOffset? preferred}) {
     final simulation = physics.createBallisticSimulation(
       velocity,
       this,
@@ -441,7 +462,14 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
     if (simulation != null) {
       beginActivity(BallisticSheetActivity(simulation: simulation));
     } else {
-      goIdle();
+      goIdle(
+        targetOffset: snapGrid.getSnapOffsetV2(
+          this,
+          offset,
+          0,
+          preferred: preferred ?? lastSettledOffset,
+        ),
+      );
     }
   }
 
@@ -479,6 +507,19 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
     Duration duration = const Duration(milliseconds: 300),
   }) {
     if (offset == newPosition.resolve(this)) {
+      if (activity is IdleSheetActivity) {
+        // The sheet may be following another snap point that overlaps
+        // the requested one.
+        final snap = snapGrid.getSnapOffsetV2(
+          this,
+          offset,
+          0,
+          preferred: newPosition,
+        );
+        if (snap == newPosition) {
+          goIdle(targetOffset: newPosition);
+        }
+      }
       return Future.value();
     } else {
       final activity = AnimatedSheetActivity(

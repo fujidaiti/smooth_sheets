@@ -227,7 +227,7 @@ class AnimatedSheetActivity extends SheetActivity
 
   @override
   void onAnimationEnd() {
-    owner.goBallistic(0);
+    owner.goBallistic(0, preferred: destination);
   }
 
   @override
@@ -282,10 +282,11 @@ class BallisticSheetActivity extends SheetActivity
   @override
   void applyNewLayout(ViewportLayout? oldLayout) {
     if (oldLayout == null) return;
-    final destination = owner.snapGrid.getSnapOffset(
+    final destination = owner.snapGrid.getSnapOffsetV2(
       oldLayout,
       owner.offset,
       velocity,
+      preferred: owner.lastSettledOffset,
     );
     final endOffset = destination.resolve(owner);
     if (endOffset == owner.offset) {

@@ -349,10 +349,11 @@ class MockSheetModel<C extends _i4.SheetModelConfig> extends _i1.Mock
   );
 
   @override
-  void goBallistic(double? velocity) => super.noSuchMethod(
-    Invocation.method(#goBallistic, [velocity]),
-    returnValueForMissingStub: null,
-  );
+  void goBallistic(double? velocity, {_i4.SheetOffset? preferred}) =>
+      super.noSuchMethod(
+        Invocation.method(#goBallistic, [velocity], {#preferred: preferred}),
+        returnValueForMissingStub: null,
+      );
 
   @override
   void settleTo(_i4.SheetOffset? offset, Duration? duration) =>

@@ -157,6 +157,7 @@ class MutableSheetMetrics with SheetMetrics {
       ..contentBaseline = layout.contentBaseline;
   });
   when(position.snapGrid).thenReturn(snapGrid);
+  when(position.lastSettledOffset).thenReturn(null);
   when(
     position.copyWith(
       offset: anyNamed('offset'),
