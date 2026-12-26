@@ -417,11 +417,11 @@ void main() {
           initialRoute: () => resizableRoute(name: 'a', height: height),
         );
         await tester.pumpWidget(env.testWidget);
-        expect(env.getSheetRect(tester).top, testScreenSize.height - 300);
+        expect(env.getSheetRect(tester).top, 300);
 
         height.value = 500;
         await tester.pumpAndSettle(frameInterval);
-        expect(env.getSheetRect(tester).top, testScreenSize.height - 500);
+        expect(env.getSheetRect(tester).top, 100);
       });
 
       testWidgets('initialOffset of a pushed route is preserved', (
@@ -437,11 +437,11 @@ void main() {
         await tester.pumpWidget(env.testWidget);
         env.getNavigator().push(resizableRoute(name: 'b', height: height));
         await tester.pumpAndSettle(frameInterval);
-        expect(env.getSheetRect(tester).top, testScreenSize.height - 300);
+        expect(env.getSheetRect(tester).top, 300);
 
         height.value = 500;
         await tester.pumpAndSettle(frameInterval);
-        expect(env.getSheetRect(tester).top, testScreenSize.height - 500);
+        expect(env.getSheetRect(tester).top, 100);
       });
 
       testWidgets('The last settled offset is preserved after a pop', (
@@ -457,15 +457,15 @@ void main() {
           ),
         );
         await tester.pumpWidget(env.testWidget);
-        expect(env.getSheetRect(tester).top, testScreenSize.height - 300);
+        expect(env.getSheetRect(tester).top, 300);
 
         await tester.fling(find.byKey(Key('a')), Offset(0, -50), 1000);
         await tester.pumpAndSettle(frameInterval);
-        expect(env.getSheetRect(tester).top, testScreenSize.height - 500);
+        expect(env.getSheetRect(tester).top, 100);
 
         height.value = 300;
         await tester.pumpAndSettle(frameInterval);
-        expect(env.getSheetRect(tester).top, testScreenSize.height - 300);
+        expect(env.getSheetRect(tester).top, 300);
 
         env.getNavigator().push(
           PagedSheetRoute<void>(
@@ -475,11 +475,11 @@ void main() {
         await tester.pumpAndSettle(frameInterval);
         env.getNavigator().pop();
         await tester.pumpAndSettle(frameInterval);
-        expect(env.getSheetRect(tester).top, testScreenSize.height - 300);
+        expect(env.getSheetRect(tester).top, 300);
 
         height.value = 500;
         await tester.pumpAndSettle(frameInterval);
-        expect(env.getSheetRect(tester).top, testScreenSize.height - 500);
+        expect(env.getSheetRect(tester).top, 100);
       });
     });
   });
