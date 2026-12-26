@@ -374,7 +374,10 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
           copyWith(contentSize: entry._contentSize),
           offset,
           0,
-          tieBreakers: [entry._lastSettledOffset ?? entry.initialOffset],
+          tieBreakers: List.filled(
+            1,
+            entry._lastSettledOffset ?? entry.initialOffset,
+          ),
         ),
       );
     } else {
@@ -513,7 +516,7 @@ class _PostTransitionWithoutAnimationActivity
       layout,
       newEntry.initialOffset.resolve(layout),
       velocity,
-      tieBreakers: [newEntry.initialOffset],
+      tieBreakers: List.filled(1, newEntry.initialOffset),
     );
   }
 }

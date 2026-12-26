@@ -508,7 +508,7 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
         this,
         offset,
         0,
-        tieBreakers: [newPosition],
+        tieBreakers: List.filled(1, newPosition),
       );
       if (snap == newPosition) {
         goIdle(targetOffset: newPosition);

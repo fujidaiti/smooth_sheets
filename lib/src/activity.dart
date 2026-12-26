@@ -171,7 +171,7 @@ class InitialSheetActivity<T extends SheetModel> extends SheetActivity<T> {
       layout,
       preferredInitialOffset.resolve(layout),
       0,
-      tieBreakers: [preferredInitialOffset],
+      tieBreakers: List.filled(1, preferredInitialOffset),
     );
   }
 }
