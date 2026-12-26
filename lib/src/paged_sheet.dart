@@ -217,7 +217,7 @@ mixin _PagedSheetEntry {
 
   SheetDragConfiguration get dragConfiguration;
 
-  SheetOffset? _lastSettledOffset;
+  SheetOffset? _lastTargetOffset;
 
   Size? _contentSize;
 }
@@ -259,7 +259,12 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
     beginActivity(_InitialActivity());
   }
 
+  /// The entry shown by the sheet, or null during a transition.
   _PagedSheetEntry? _currentEntry;
+
+  /// The entry to which the sheet is transitioning,
+  /// or null if there is no ongoing transition.
+  _PagedSheetEntry? _destinationEntry;
 
   @override
   SheetScrollConfiguration get scrollConfiguration =>
@@ -278,16 +283,23 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
   @override
   void dispose() {
     _currentEntry = null;
+    _destinationEntry = null;
     super.dispose();
   }
 
   @override
-  void didSettle(SheetOffset offset) {
-    super.didSettle(offset);
-    // Saves the offset at which the current entry settles, so that we can
-    // restore it when returning to this entry from another via, e.g.,
-    // Navigator.pop().
-    _currentEntry?._lastSettledOffset = offset;
+  SheetOffset toSnapOffset(SheetOffset target) {
+    // During a transition, the current snap grid is not that of the destination
+    // entry. The target is converted when the transition ends.
+    return _destinationEntry != null ? target : super.toSnapOffset(target);
+  }
+
+  @override
+  void didChangeTargetOffset(SheetOffset offset) {
+    super.didChangeTargetOffset(offset);
+    // Saves the offset for the entry, so that we can restore it when returning
+    // to this entry from another via, e.g., Navigator.pop().
+    (_destinationEntry ?? _currentEntry)?._lastTargetOffset = offset;
   }
 
   @override
@@ -341,6 +353,7 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
     bool isUserGestureInProgress,
   ) {
     _currentEntry = null;
+    _destinationEntry = targetEntry;
 
     final Curve effectiveCurve;
     final Animation<double> effectiveAnimation;
@@ -365,30 +378,11 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
   }
 
   void didEndTransition(_PagedSheetEntry entry) {
-    final previousEntry = _currentEntry;
     _currentEntry = entry;
+    _destinationEntry = null;
     didChangeInternalStateOfEntry(entry);
     if (entry._contentSize != null) {
-      // The previous entry is still set only if didStartTransition was not
-      // called, that is, the route changed without animation. In this case,
-      // the offset is still that of the previous entry.
-      if (previousEntry != null && previousEntry != entry) {
-        _restoreOffsetOf(entry);
-      } else {
-        goIdle(
-          targetOffset: entry.snapGrid.getSnapOffsetV2(
-            // The sheet may not have been laid out at the route's final size
-            // yet.
-            copyWith(contentSize: entry._contentSize),
-            offset,
-            0,
-            tieBreakers: List.filled(
-              1,
-              entry._lastSettledOffset ?? entry.initialOffset,
-            ),
-          ),
-        );
-      }
+      _restoreOffsetOf(entry);
     } else {
       // The new route size is not yet available, so we cannot determine the
       // final sheet offset here. This can occur when the initial route is
@@ -403,12 +397,12 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
     }
   }
 
-  /// Moves the sheet to the last settled offset of the [entry], or to its
-  /// initial offset if it has never settled.
+  /// Moves the sheet to the last target offset of the [entry], or to its
+  /// initial offset if there is none.
   void _restoreOffsetOf(_PagedSheetEntry entry) {
     // The current layout may still have the size of the previous entry.
     final newLayout = copyWith(contentSize: entry._contentSize);
-    final preferredOffset = entry._lastSettledOffset ?? entry.initialOffset;
+    final preferredOffset = entry._lastTargetOffset ?? entry.initialOffset;
     final targetOffset = entry.snapGrid.getSnapOffsetV2(
       newLayout,
       preferredOffset.resolve(newLayout),
@@ -493,7 +487,7 @@ class _TransitionActivity extends SheetActivity<_PagedSheetModel> {
 
     final layoutAfterTransition = owner.copyWith(contentSize: targetSize);
     final preferredEndOffset =
-        destinationEntry._lastSettledOffset ?? destinationEntry.initialOffset;
+        destinationEntry._lastTargetOffset ?? destinationEntry.initialOffset;
     final endOffset = destinationEntry.snapGrid.getSnapOffset(
       layoutAfterTransition,
       preferredEndOffset.resolve(layoutAfterTransition),
@@ -543,12 +537,13 @@ class _PostTransitionWithoutAnimationActivity
 
   SheetOffset _effectiveInitialOffset(ViewportLayout layout) {
     assert(layout.contentSize == newEntry._contentSize);
-    assert(newEntry._lastSettledOffset == null);
+    final preferredOffset =
+        newEntry._lastTargetOffset ?? newEntry.initialOffset;
     return newEntry.snapGrid.getSnapOffsetV2(
       layout,
-      newEntry.initialOffset.resolve(layout),
+      preferredOffset.resolve(layout),
       velocity,
-      tieBreakers: List.filled(1, newEntry.initialOffset),
+      tieBreakers: List.filled(1, preferredOffset),
     );
   }
 }

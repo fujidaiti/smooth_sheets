@@ -76,40 +76,45 @@ class _FakeRect_6 extends _i1.SmartFake implements _i2.Rect {
     : super(parent, parentInvocation);
 }
 
-class _FakeDrag_7 extends _i1.SmartFake implements _i8.Drag {
-  _FakeDrag_7(Object parent, Invocation parentInvocation)
+class _FakeSheetOffset_7 extends _i1.SmartFake implements _i4.SheetOffset {
+  _FakeSheetOffset_7(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeSheetMetrics_8 extends _i1.SmartFake implements _i4.SheetMetrics {
-  _FakeSheetMetrics_8(Object parent, Invocation parentInvocation)
+class _FakeDrag_8 extends _i1.SmartFake implements _i8.Drag {
+  _FakeDrag_8(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeTickerProvider_9 extends _i1.SmartFake
+class _FakeSheetMetrics_9 extends _i1.SmartFake implements _i4.SheetMetrics {
+  _FakeSheetMetrics_9(Object parent, Invocation parentInvocation)
+    : super(parent, parentInvocation);
+}
+
+class _FakeTickerProvider_10 extends _i1.SmartFake
     implements _i9.TickerProvider {
-  _FakeTickerProvider_9(Object parent, Invocation parentInvocation)
+  _FakeTickerProvider_10(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeAnimation_10<T> extends _i1.SmartFake implements _i3.Animation<T> {
-  _FakeAnimation_10(Object parent, Invocation parentInvocation)
+class _FakeAnimation_11<T> extends _i1.SmartFake implements _i3.Animation<T> {
+  _FakeAnimation_11(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeTickerFuture_11 extends _i1.SmartFake implements _i9.TickerFuture {
-  _FakeTickerFuture_11(Object parent, Invocation parentInvocation)
+class _FakeTickerFuture_12 extends _i1.SmartFake implements _i9.TickerFuture {
+  _FakeTickerFuture_12(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeFuture_12<T> extends _i1.SmartFake implements _i10.Future<T> {
-  _FakeFuture_12(Object parent, Invocation parentInvocation)
+class _FakeFuture_13<T> extends _i1.SmartFake implements _i10.Future<T> {
+  _FakeFuture_13(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
-class _FakeDiagnosticsNode_13 extends _i1.SmartFake
+class _FakeDiagnosticsNode_14 extends _i1.SmartFake
     implements _i11.DiagnosticsNode {
-  _FakeDiagnosticsNode_13(Object parent, Invocation parentInvocation)
+  _FakeDiagnosticsNode_14(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 
   @override
@@ -119,16 +124,16 @@ class _FakeDiagnosticsNode_13 extends _i1.SmartFake
   }) => super.toString();
 }
 
-class _FakeTicker_14 extends _i1.SmartFake implements _i9.Ticker {
-  _FakeTicker_14(Object parent, Invocation parentInvocation)
+class _FakeTicker_15 extends _i1.SmartFake implements _i9.Ticker {
+  _FakeTicker_15(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 
   @override
   String toString({bool? debugIncludeStack = false}) => super.toString();
 }
 
-class _FakeTolerance_15 extends _i1.SmartFake implements _i12.Tolerance {
-  _FakeTolerance_15(Object parent, Invocation parentInvocation)
+class _FakeTolerance_16 extends _i1.SmartFake implements _i12.Tolerance {
+  _FakeTolerance_16(Object parent, Invocation parentInvocation)
     : super(parent, parentInvocation);
 }
 
@@ -357,8 +362,19 @@ class MockSheetModel<C extends _i4.SheetModelConfig> extends _i1.Mock
   );
 
   @override
-  void didSettle(_i4.SheetOffset? offset) => super.noSuchMethod(
-    Invocation.method(#didSettle, [offset]),
+  _i4.SheetOffset toSnapOffset(_i4.SheetOffset? target) =>
+      (super.noSuchMethod(
+            Invocation.method(#toSnapOffset, [target]),
+            returnValue: _FakeSheetOffset_7(
+              this,
+              Invocation.method(#toSnapOffset, [target]),
+            ),
+          )
+          as _i4.SheetOffset);
+
+  @override
+  void didChangeTargetOffset(_i4.SheetOffset? offset) => super.noSuchMethod(
+    Invocation.method(#didChangeTargetOffset, [offset]),
     returnValueForMissingStub: null,
   );
 
@@ -382,7 +398,7 @@ class MockSheetModel<C extends _i4.SheetModelConfig> extends _i1.Mock
   ) =>
       (super.noSuchMethod(
             Invocation.method(#drag, [details, dragCancelCallback]),
-            returnValue: _FakeDrag_7(
+            returnValue: _FakeDrag_8(
               this,
               Invocation.method(#drag, [details, dragCancelCallback]),
             ),
@@ -438,7 +454,7 @@ class MockSheetModel<C extends _i4.SheetModelConfig> extends _i1.Mock
               #contentMargin: contentMargin,
               #devicePixelRatio: devicePixelRatio,
             }),
-            returnValue: _FakeSheetMetrics_8(
+            returnValue: _FakeSheetMetrics_9(
               this,
               Invocation.method(#copyWith, [], {
                 #offset: offset,
@@ -520,8 +536,11 @@ class MockSheetContext extends _i1.Mock implements _i4.SheetContext {
   _i9.TickerProvider get vsync =>
       (super.noSuchMethod(
             Invocation.getter(#vsync),
-            returnValue: _FakeTickerProvider_9(this, Invocation.getter(#vsync)),
-            returnValueForMissingStub: _FakeTickerProvider_9(
+            returnValue: _FakeTickerProvider_10(
+              this,
+              Invocation.getter(#vsync),
+            ),
+            returnValueForMissingStub: _FakeTickerProvider_10(
               this,
               Invocation.getter(#vsync),
             ),
@@ -701,7 +720,7 @@ class MockSheetMetrics extends _i1.Mock implements _i4.SheetMetrics {
               #contentBaseline: contentBaseline,
               #devicePixelRatio: devicePixelRatio,
             }),
-            returnValue: _FakeSheetMetrics_8(
+            returnValue: _FakeSheetMetrics_9(
               this,
               Invocation.method(#copyWith, [], {
                 #offset: offset,
@@ -715,7 +734,7 @@ class MockSheetMetrics extends _i1.Mock implements _i4.SheetMetrics {
                 #devicePixelRatio: devicePixelRatio,
               }),
             ),
-            returnValueForMissingStub: _FakeSheetMetrics_8(
+            returnValueForMissingStub: _FakeSheetMetrics_9(
               this,
               Invocation.method(#copyWith, [], {
                 #offset: offset,
@@ -769,11 +788,11 @@ class MockAnimationController extends _i1.Mock
   _i3.Animation<double> get view =>
       (super.noSuchMethod(
             Invocation.getter(#view),
-            returnValue: _FakeAnimation_10<double>(
+            returnValue: _FakeAnimation_11<double>(
               this,
               Invocation.getter(#view),
             ),
-            returnValueForMissingStub: _FakeAnimation_10<double>(
+            returnValueForMissingStub: _FakeAnimation_11<double>(
               this,
               Invocation.getter(#view),
             ),
@@ -877,11 +896,11 @@ class MockAnimationController extends _i1.Mock
   _i9.TickerFuture forward({double? from}) =>
       (super.noSuchMethod(
             Invocation.method(#forward, [], {#from: from}),
-            returnValue: _FakeTickerFuture_11(
+            returnValue: _FakeTickerFuture_12(
               this,
               Invocation.method(#forward, [], {#from: from}),
             ),
-            returnValueForMissingStub: _FakeTickerFuture_11(
+            returnValueForMissingStub: _FakeTickerFuture_12(
               this,
               Invocation.method(#forward, [], {#from: from}),
             ),
@@ -892,11 +911,11 @@ class MockAnimationController extends _i1.Mock
   _i9.TickerFuture reverse({double? from}) =>
       (super.noSuchMethod(
             Invocation.method(#reverse, [], {#from: from}),
-            returnValue: _FakeTickerFuture_11(
+            returnValue: _FakeTickerFuture_12(
               this,
               Invocation.method(#reverse, [], {#from: from}),
             ),
-            returnValueForMissingStub: _FakeTickerFuture_11(
+            returnValueForMissingStub: _FakeTickerFuture_12(
               this,
               Invocation.method(#reverse, [], {#from: from}),
             ),
@@ -907,11 +926,11 @@ class MockAnimationController extends _i1.Mock
   _i9.TickerFuture toggle({double? from}) =>
       (super.noSuchMethod(
             Invocation.method(#toggle, [], {#from: from}),
-            returnValue: _FakeTickerFuture_11(
+            returnValue: _FakeTickerFuture_12(
               this,
               Invocation.method(#toggle, [], {#from: from}),
             ),
-            returnValueForMissingStub: _FakeTickerFuture_11(
+            returnValueForMissingStub: _FakeTickerFuture_12(
               this,
               Invocation.method(#toggle, [], {#from: from}),
             ),
@@ -930,7 +949,7 @@ class MockAnimationController extends _i1.Mock
               [target],
               {#duration: duration, #curve: curve},
             ),
-            returnValue: _FakeTickerFuture_11(
+            returnValue: _FakeTickerFuture_12(
               this,
               Invocation.method(
                 #animateTo,
@@ -938,7 +957,7 @@ class MockAnimationController extends _i1.Mock
                 {#duration: duration, #curve: curve},
               ),
             ),
-            returnValueForMissingStub: _FakeTickerFuture_11(
+            returnValueForMissingStub: _FakeTickerFuture_12(
               this,
               Invocation.method(
                 #animateTo,
@@ -961,7 +980,7 @@ class MockAnimationController extends _i1.Mock
               [target],
               {#duration: duration, #curve: curve},
             ),
-            returnValue: _FakeTickerFuture_11(
+            returnValue: _FakeTickerFuture_12(
               this,
               Invocation.method(
                 #animateBack,
@@ -969,7 +988,7 @@ class MockAnimationController extends _i1.Mock
                 {#duration: duration, #curve: curve},
               ),
             ),
-            returnValueForMissingStub: _FakeTickerFuture_11(
+            returnValueForMissingStub: _FakeTickerFuture_12(
               this,
               Invocation.method(
                 #animateBack,
@@ -996,7 +1015,7 @@ class MockAnimationController extends _i1.Mock
               #period: period,
               #count: count,
             }),
-            returnValue: _FakeTickerFuture_11(
+            returnValue: _FakeTickerFuture_12(
               this,
               Invocation.method(#repeat, [], {
                 #min: min,
@@ -1006,7 +1025,7 @@ class MockAnimationController extends _i1.Mock
                 #count: count,
               }),
             ),
-            returnValueForMissingStub: _FakeTickerFuture_11(
+            returnValueForMissingStub: _FakeTickerFuture_12(
               this,
               Invocation.method(#repeat, [], {
                 #min: min,
@@ -1031,7 +1050,7 @@ class MockAnimationController extends _i1.Mock
               #springDescription: springDescription,
               #animationBehavior: animationBehavior,
             }),
-            returnValue: _FakeTickerFuture_11(
+            returnValue: _FakeTickerFuture_12(
               this,
               Invocation.method(#fling, [], {
                 #velocity: velocity,
@@ -1039,7 +1058,7 @@ class MockAnimationController extends _i1.Mock
                 #animationBehavior: animationBehavior,
               }),
             ),
-            returnValueForMissingStub: _FakeTickerFuture_11(
+            returnValueForMissingStub: _FakeTickerFuture_12(
               this,
               Invocation.method(#fling, [], {
                 #velocity: velocity,
@@ -1054,11 +1073,11 @@ class MockAnimationController extends _i1.Mock
   _i9.TickerFuture animateWith(_i12.Simulation? simulation) =>
       (super.noSuchMethod(
             Invocation.method(#animateWith, [simulation]),
-            returnValue: _FakeTickerFuture_11(
+            returnValue: _FakeTickerFuture_12(
               this,
               Invocation.method(#animateWith, [simulation]),
             ),
-            returnValueForMissingStub: _FakeTickerFuture_11(
+            returnValueForMissingStub: _FakeTickerFuture_12(
               this,
               Invocation.method(#animateWith, [simulation]),
             ),
@@ -1069,11 +1088,11 @@ class MockAnimationController extends _i1.Mock
   _i9.TickerFuture animateBackWith(_i12.Simulation? simulation) =>
       (super.noSuchMethod(
             Invocation.method(#animateBackWith, [simulation]),
-            returnValue: _FakeTickerFuture_11(
+            returnValue: _FakeTickerFuture_12(
               this,
               Invocation.method(#animateBackWith, [simulation]),
             ),
-            returnValueForMissingStub: _FakeTickerFuture_11(
+            returnValueForMissingStub: _FakeTickerFuture_12(
               this,
               Invocation.method(#animateBackWith, [simulation]),
             ),
@@ -1137,11 +1156,11 @@ class MockAnimationController extends _i1.Mock
   _i3.Animation<U> drive<U>(_i3.Animatable<U>? child) =>
       (super.noSuchMethod(
             Invocation.method(#drive, [child]),
-            returnValue: _FakeAnimation_10<U>(
+            returnValue: _FakeAnimation_11<U>(
               this,
               Invocation.method(#drive, [child]),
             ),
-            returnValueForMissingStub: _FakeAnimation_10<U>(
+            returnValueForMissingStub: _FakeAnimation_11<U>(
               this,
               Invocation.method(#drive, [child]),
             ),
@@ -1240,7 +1259,7 @@ class MockTickerFuture extends _i1.Mock implements _i9.TickerFuture {
                   ),
                   (R v) => _i10.Future<R>.value(v),
                 ) ??
-                _FakeFuture_12<R>(
+                _FakeFuture_13<R>(
                   this,
                   Invocation.method(#then, [onValue], {#onError: onError}),
                 ),
@@ -1252,7 +1271,7 @@ class MockTickerFuture extends _i1.Mock implements _i9.TickerFuture {
                   ),
                   (R v) => _i10.Future<R>.value(v),
                 ) ??
-                _FakeFuture_12<R>(
+                _FakeFuture_13<R>(
                   this,
                   Invocation.method(#then, [onValue], {#onError: onError}),
                 ),
@@ -1355,11 +1374,11 @@ class MockTicker extends _i1.Mock implements _i9.Ticker {
   _i9.TickerFuture start() =>
       (super.noSuchMethod(
             Invocation.method(#start, []),
-            returnValue: _FakeTickerFuture_11(
+            returnValue: _FakeTickerFuture_12(
               this,
               Invocation.method(#start, []),
             ),
-            returnValueForMissingStub: _FakeTickerFuture_11(
+            returnValueForMissingStub: _FakeTickerFuture_12(
               this,
               Invocation.method(#start, []),
             ),
@@ -1370,11 +1389,11 @@ class MockTicker extends _i1.Mock implements _i9.Ticker {
   _i11.DiagnosticsNode describeForError(String? name) =>
       (super.noSuchMethod(
             Invocation.method(#describeForError, [name]),
-            returnValue: _FakeDiagnosticsNode_13(
+            returnValue: _FakeDiagnosticsNode_14(
               this,
               Invocation.method(#describeForError, [name]),
             ),
-            returnValueForMissingStub: _FakeDiagnosticsNode_13(
+            returnValueForMissingStub: _FakeDiagnosticsNode_14(
               this,
               Invocation.method(#describeForError, [name]),
             ),
@@ -1423,11 +1442,11 @@ class MockTickerProvider extends _i1.Mock implements _i9.TickerProvider {
   _i9.Ticker createTicker(_i9.TickerCallback? onTick) =>
       (super.noSuchMethod(
             Invocation.method(#createTicker, [onTick]),
-            returnValue: _FakeTicker_14(
+            returnValue: _FakeTicker_15(
               this,
               Invocation.method(#createTicker, [onTick]),
             ),
-            returnValueForMissingStub: _FakeTicker_14(
+            returnValueForMissingStub: _FakeTicker_15(
               this,
               Invocation.method(#createTicker, [onTick]),
             ),
@@ -1443,8 +1462,8 @@ class MockSimulation extends _i1.Mock implements _i12.Simulation {
   _i12.Tolerance get tolerance =>
       (super.noSuchMethod(
             Invocation.getter(#tolerance),
-            returnValue: _FakeTolerance_15(this, Invocation.getter(#tolerance)),
-            returnValueForMissingStub: _FakeTolerance_15(
+            returnValue: _FakeTolerance_16(this, Invocation.getter(#tolerance)),
+            returnValueForMissingStub: _FakeTolerance_16(
               this,
               Invocation.getter(#tolerance),
             ),
