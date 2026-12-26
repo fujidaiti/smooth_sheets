@@ -311,9 +311,9 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
   SheetActivity get activity => _activity!;
   SheetActivity? _activity;
 
-  /// The offset at which the sheet most recently settled,
-  /// or null if it has never settled.
-  SheetOffset? _lastSettledOffset;
+  /// The snap point nearest to the offset to which the sheet was most recently
+  /// meant to move, or null if there has been no such offset.
+  SheetOffset? _lastTargetOffset;
 
   /// The offsets that the sheet should follow when snap points overlap,
   /// in order of priority.
@@ -322,7 +322,7 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
   /// [animateTo] may not be in the [snapGrid].
   List<SheetOffset> get snapTieBreakers => [
     ?activity.targetOffset,
-    ?_lastSettledOffset,
+    ?_lastTargetOffset,
   ];
 
   @mustCallSuper
@@ -331,6 +331,9 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
     final oldActivity = _activity;
     // Update the current activity before initialization.
     _activity = activity;
+    if (activity.targetOffset case final targetOffset?) {
+      didChangeTargetOffset(targetOffset);
+    }
     activity.init(this);
     oldActivity?.dispose();
   }
@@ -448,14 +451,33 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
           tieBreakers: snapTieBreakers,
         );
     beginActivity(IdleSheetActivity(targetOffset: settledOffset));
-    didSettle(settledOffset);
   }
 
-  /// Called when the sheet settles at the given [offset].
+  /// Returns the snap point nearest to the [target],
+  /// or the [target] itself if it is one of the snap points.
+  ///
+  /// The destination of [animateTo] may not be a snap point, and such an offset
+  /// can't be used to choose between overlapping snap points.
+  SheetOffset _toSnapOffset(SheetOffset target) {
+    if (!hasMetrics) {
+      return target;
+    }
+    return snapGrid.getSnapOffsetV2(
+      this,
+      target.resolve(this),
+      0,
+      tieBreakers: [target, ?_lastTargetOffset],
+    );
+  }
+
+  /// Called when the sheet starts moving to the given [offset],
+  /// or becomes idle there.
+  ///
+  /// The sheet may never reach the [offset] if the activity is interrupted.
   @protected
   @mustCallSuper
-  void didSettle(SheetOffset offset) {
-    _lastSettledOffset = offset;
+  void didChangeTargetOffset(SheetOffset offset) {
+    _lastTargetOffset = _toSnapOffset(offset);
   }
 
   void goBallistic(double velocity) {
