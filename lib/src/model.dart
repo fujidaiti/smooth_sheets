@@ -444,8 +444,8 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
           0,
           tieBreakers: snapTieBreakers,
         );
-    didSettle(settledOffset);
     beginActivity(IdleSheetActivity(targetOffset: settledOffset));
+    didSettle(settledOffset);
   }
 
   /// Called when the sheet settles at the given [offset].
