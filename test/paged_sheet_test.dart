@@ -2300,6 +2300,168 @@ void main() {
         expect(sheetBottomHistory, everyElement(testScreenSize.height));
       },
     );
+
+    // https://github.com/fujidaiti/smooth_sheets/issues/678
+    group('Sheet stops responding when the route changes without animation '
+        'to one of the same height', () {
+      const snapGrid = SheetSnapGrid(
+        snaps: [SheetOffset.absolute(200), SheetOffset(1)],
+      );
+
+      double getSheetTop(WidgetTester tester) =>
+          tester.getRect(find.byType(PagedSheet)).top;
+
+      Widget buildPage(String name, {VoidCallback? onTap}) {
+        return GestureDetector(
+          onTap: onTap,
+          child: _TestPage(key: Key(name), height: 500),
+        );
+      }
+
+      Future<NavigatorState> pumpImperativeSheet(
+        WidgetTester tester, {
+        SheetOffset initialOffset = const SheetOffset.absolute(200),
+      }) async {
+        final navigatorKey = GlobalKey<NavigatorState>();
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: SheetViewport(
+              child: PagedSheet(
+                navigator: Navigator(
+                  key: navigatorKey,
+                  onGenerateRoute: (_) => PagedSheetRoute<void>(
+                    initialOffset: initialOffset,
+                    snapGrid: snapGrid,
+                    builder: (_) => buildPage('a'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        return navigatorKey.currentState!;
+      }
+
+      Future<void> expectResponsive(
+        WidgetTester tester, {
+        required ValueGetter<int> getTapCount,
+      }) async {
+        await tester.tapAt(Offset(400, testScreenSize.height - 100));
+        await tester.pumpAndSettle();
+        expect(getTapCount(), 1);
+
+        await tester.flingFrom(
+          Offset(400, testScreenSize.height - 150),
+          const Offset(0, 100),
+          1000,
+        );
+        await tester.pumpAndSettle();
+        expect(getSheetTop(tester), testScreenSize.height - 200);
+      }
+
+      testWidgets('When pushing a route', (tester) async {
+        var tapCount = 0;
+        final navigator = await pumpImperativeSheet(tester);
+        expect(getSheetTop(tester), testScreenSize.height - 200);
+
+        navigator.push(
+          PagedSheetRoute<void>(
+            transitionDuration: Duration.zero,
+            snapGrid: snapGrid,
+            builder: (_) => buildPage('b', onTap: () => tapCount++),
+          ),
+        );
+        // The new offset must be applied in the first frame.
+        await tester.pump();
+        expect(getSheetTop(tester), testScreenSize.height - 500);
+        await tester.pumpAndSettle();
+        expect(getSheetTop(tester), testScreenSize.height - 500);
+        await expectResponsive(tester, getTapCount: () => tapCount);
+      });
+
+      testWidgets('When pushing a route with the same initialOffset', (
+        tester,
+      ) async {
+        var tapCount = 0;
+        final navigator = await pumpImperativeSheet(
+          tester,
+          initialOffset: const SheetOffset(1),
+        );
+        expect(getSheetTop(tester), testScreenSize.height - 500);
+
+        navigator.push(
+          PagedSheetRoute<void>(
+            transitionDuration: Duration.zero,
+            snapGrid: snapGrid,
+            builder: (_) => buildPage('b', onTap: () => tapCount++),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(getSheetTop(tester), testScreenSize.height - 500);
+        await expectResponsive(tester, getTapCount: () => tapCount);
+      });
+
+      testWidgets('When replacing a route via Navigator.replace', (
+        tester,
+      ) async {
+        var tapCount = 0;
+        final navigator = await pumpImperativeSheet(tester);
+        final oldRoute = ModalRoute.of(tester.element(find.byKey(Key('a'))))!;
+
+        navigator.replace(
+          oldRoute: oldRoute,
+          newRoute: PagedSheetRoute<void>(
+            snapGrid: snapGrid,
+            builder: (_) => buildPage('b', onTap: () => tapCount++),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(getSheetTop(tester), testScreenSize.height - 500);
+        await expectResponsive(tester, getTapCount: () => tapCount);
+      });
+
+      testWidgets('When pushing a page with Pages API', (tester) async {
+        var tapCount = 0;
+        final pages = ValueNotifier<List<Page<void>>>([
+          PagedSheetPage(
+            key: const ValueKey('a'),
+            initialOffset: const SheetOffset.absolute(200),
+            snapGrid: snapGrid,
+            child: buildPage('a'),
+          ),
+        ]);
+        addTearDown(pages.dispose);
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: SheetViewport(
+              child: PagedSheet(
+                navigator: ValueListenableBuilder(
+                  valueListenable: pages,
+                  builder: (_, value, _) =>
+                      Navigator(pages: value, onDidRemovePage: (_) {}),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(getSheetTop(tester), testScreenSize.height - 200);
+
+        pages.value = [
+          ...pages.value,
+          PagedSheetPage(
+            key: const ValueKey('b'),
+            transitionDuration: Duration.zero,
+            snapGrid: snapGrid,
+            child: buildPage('b', onTap: () => tapCount++),
+          ),
+        ];
+        await tester.pumpAndSettle();
+        expect(getSheetTop(tester), testScreenSize.height - 500);
+        await expectResponsive(tester, getTapCount: () => tapCount);
+      });
+    });
   });
 }
 
