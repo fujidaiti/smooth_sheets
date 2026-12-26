@@ -367,10 +367,18 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
   }
 
   void didEndTransition(_PagedSheetEntry entry) {
+    final previousEntry = _currentEntry;
     _currentEntry = entry;
     didChangeInternalStateOfEntry(entry);
     if (entry._contentSize != null) {
-      goIdle();
+      // The previous entry is still set only if didStartTransition was not
+      // called, that is, the route changed without animation. In this case,
+      // the offset is still that of the previous entry.
+      if (previousEntry != null && previousEntry != entry) {
+        _restoreOffsetOf(entry);
+      } else {
+        goIdle();
+      }
     } else {
       // The new route size is not yet available, so we cannot determine the
       // final sheet offset here. This can occur when the initial route is
@@ -382,6 +390,28 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
       // _PostTransitionWithoutAnimationActivity waits for the size to become
       // available, then updates the offset to the correct value and goes idle.
       beginActivity(_PostTransitionWithoutAnimationActivity(newEntry: entry));
+    }
+  }
+
+  /// Moves the sheet to the last settled offset of the [entry], or to its
+  /// initial offset if it has never settled.
+  void _restoreOffsetOf(_PagedSheetEntry entry) {
+    // The current layout may still have the size of the previous entry.
+    final newLayout = copyWith(contentSize: entry._contentSize);
+    final preferredOffset = entry._lastSettledOffset ?? entry.initialOffset;
+    final targetOffset = entry.snapGrid.getSnapOffset(
+      newLayout,
+      preferredOffset.resolve(newLayout),
+      0,
+    );
+    goIdle(targetOffset: targetOffset);
+
+    // If the size changes, the idle activity updates the offset in the next
+    // layout. Otherwise, the layout does not change, so update it here.
+    final newOffset = targetOffset.resolve(newLayout);
+    if (contentSize == entry._contentSize && newOffset != offset) {
+      offset = newOffset;
+      didUpdateMetrics();
     }
   }
 }
