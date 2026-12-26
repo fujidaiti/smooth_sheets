@@ -276,6 +276,14 @@ class MockSheetModel<C extends _i4.SheetModelConfig> extends _i1.Mock
           as _i7.SheetActivity<_i4.SheetModel<_i4.SheetModelConfig>>);
 
   @override
+  List<_i4.SheetOffset> get snapTieBreakers =>
+      (super.noSuchMethod(
+            Invocation.getter(#snapTieBreakers),
+            returnValue: <_i4.SheetOffset>[],
+          )
+          as List<_i4.SheetOffset>);
+
+  @override
   set offset(double? value) => super.noSuchMethod(
     Invocation.setter(#offset, value),
     returnValueForMissingStub: null,
@@ -355,11 +363,10 @@ class MockSheetModel<C extends _i4.SheetModelConfig> extends _i1.Mock
   );
 
   @override
-  void goBallistic(double? velocity, {_i4.SheetOffset? preferred}) =>
-      super.noSuchMethod(
-        Invocation.method(#goBallistic, [velocity], {#preferred: preferred}),
-        returnValueForMissingStub: null,
-      );
+  void goBallistic(double? velocity) => super.noSuchMethod(
+    Invocation.method(#goBallistic, [velocity]),
+    returnValueForMissingStub: null,
+  );
 
   @override
   void settleTo(_i4.SheetOffset? offset, Duration? duration) =>

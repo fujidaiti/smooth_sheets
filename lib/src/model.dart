@@ -313,8 +313,14 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
 
   /// The offset at which the sheet most recently settled,
   /// or null if it has never settled.
-  SheetOffset? get lastSettledOffset => _lastSettledOffset;
   SheetOffset? _lastSettledOffset;
+
+  /// The snap points that the sheet should follow when several of them overlap,
+  /// in order of priority.
+  List<SheetOffset> get snapTieBreakers => [
+    ?activity.targetOffset,
+    ?_lastSettledOffset,
+  ];
 
   @mustCallSuper
   @protected
@@ -436,7 +442,7 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
           this,
           offset,
           0,
-          preferred: lastSettledOffset,
+          tieBreakers: snapTieBreakers,
         );
     didSettle(settledOffset);
     beginActivity(IdleSheetActivity(targetOffset: settledOffset));
@@ -449,13 +455,7 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
     _lastSettledOffset = offset;
   }
 
-  /// Settles the sheet to a snap point determined by the [physics].
-  ///
-  /// If the sheet is already at a snap point, it goes idle there. When several
-  /// snap points overlap at that position, the sheet follows [preferred] if it
-  /// is one of them. [preferred] defaults to [lastSettledOffset], and has no
-  /// effect if the sheet needs to move.
-  void goBallistic(double velocity, {SheetOffset? preferred}) {
+  void goBallistic(double velocity) {
     final simulation = physics.createBallisticSimulation(
       velocity,
       this,
@@ -464,14 +464,7 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
     if (simulation != null) {
       beginActivity(BallisticSheetActivity(simulation: simulation));
     } else {
-      goIdle(
-        targetOffset: snapGrid.getSnapOffsetV2(
-          this,
-          offset,
-          0,
-          preferred: preferred ?? lastSettledOffset,
-        ),
-      );
+      goIdle();
     }
   }
 
@@ -515,7 +508,7 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
         this,
         offset,
         0,
-        preferred: newPosition,
+        tieBreakers: [newPosition],
       );
       if (snap == newPosition) {
         goIdle(targetOffset: newPosition);

@@ -36,42 +36,45 @@ abstract interface class SheetSnapGrid {
 
 @internal
 extension SheetSnapGridV2 on SheetSnapGrid {
-  /// Same as [getSnapOffset], but if [preferred] is one of the snap points and
-  /// is at the same position in this [layout] as the one [getSnapOffset]
-  /// returns, returns [preferred] instead.
+  /// Same as [getSnapOffset], but if several snap points overlap at the
+  /// resulting position in this [layout], returns the first one of
+  /// [tieBreakers] that is among them.
   ///
   /// Overlapping snap points may diverge in a later layout, so it matters
-  /// which one the sheet follows. Pass null as [preferred] only if there is
-  /// no known snap point to follow.
+  /// which one the sheet follows. If none of the [tieBreakers] is among the
+  /// overlapping snap points, the result is the same as [getSnapOffset].
   ///
   /// The snap points of a [SteplessSnapGrid] are its `minOffset` and
-  /// `maxOffset`. [preferred] has no effect on custom [SheetSnapGrid]s.
+  /// `maxOffset`. [tieBreakers] has no effect on custom [SheetSnapGrid]s.
   // TODO(#676): Replace this with SheetSnapGrid.getSnapOffset in v2.
   SheetOffset getSnapOffsetV2(
     ViewportLayout layout,
     double offset,
     double velocity, {
-    required SheetOffset? preferred,
+    required List<SheetOffset> tieBreakers,
   }) {
-    final snap = getSnapOffset(layout, offset, velocity);
-    if (preferred == null) {
-      return snap;
-    }
-
-    final isSnapPoint = switch (this) {
-      MultiSnapGrid(:final snaps) => snaps.contains(preferred),
-      SteplessSnapGrid(:final minOffset, :final maxOffset) =>
-        preferred == minOffset || preferred == maxOffset,
-      _ => false,
+    final result = getSnapOffset(layout, offset, velocity);
+    final snaps = switch (this) {
+      MultiSnapGrid(:final snaps) => snaps,
+      SteplessSnapGrid(:final minOffset, :final maxOffset) => [
+        minOffset,
+        maxOffset,
+      ],
+      _ => const <SheetOffset>[],
     };
+
     // Overlapping snap points may resolve to slightly different values due to
     // rounding errors. For example, 0.55 * 700 is 385.00000000000006, not 385.
-    final overlaps = nearEqual(
-      preferred.resolve(layout),
+    bool overlapsResult(SheetOffset snap) => nearEqual(
       snap.resolve(layout),
+      result.resolve(layout),
       precisionErrorTolerance,
     );
-    return isSnapPoint && overlaps ? preferred : snap;
+
+    return tieBreakers.firstWhereOrNull(
+          (it) => snaps.contains(it) && overlapsResult(it),
+        ) ??
+        result;
   }
 }
 

@@ -61,6 +61,12 @@ abstract class SheetActivity<T extends SheetModel> {
   /// this activity.
   bool get shouldIgnorePointer => false;
 
+  /// The offset at which this activity is meant to keep the sheet,
+  /// or to which it is moving the sheet.
+  ///
+  /// Null if there is no such offset, or if it is not known.
+  SheetOffset? get targetOffset => null;
+
   bool isCompatibleWith(SheetModel newOwner) => newOwner is T;
 
   /// Returns the offset that [owner] would have if
@@ -165,7 +171,7 @@ class InitialSheetActivity<T extends SheetModel> extends SheetActivity<T> {
       layout,
       preferredInitialOffset.resolve(layout),
       0,
-      preferred: preferredInitialOffset,
+      tieBreakers: [preferredInitialOffset],
     );
   }
 }
@@ -201,6 +207,9 @@ class AnimatedSheetActivity extends SheetActivity
   late final double _endOffset;
 
   @override
+  SheetOffset get targetOffset => destination;
+
+  @override
   void init(SheetModel owner) {
     super.init(owner);
     _startOffset = owner.offset;
@@ -227,7 +236,7 @@ class AnimatedSheetActivity extends SheetActivity
 
   @override
   void onAnimationEnd() {
-    owner.goBallistic(0, preferred: destination);
+    owner.goBallistic(0);
   }
 
   @override
@@ -286,7 +295,7 @@ class BallisticSheetActivity extends SheetActivity
       oldLayout,
       owner.offset,
       velocity,
-      preferred: owner.lastSettledOffset,
+      tieBreakers: owner.snapTieBreakers,
     );
     final endOffset = destination.resolve(owner);
     if (endOffset == owner.offset) {
@@ -351,6 +360,9 @@ class SettlingSheetActivity extends SheetActivity {
 
   /// The destination position to which the sheet should settle.
   final SheetOffset destination;
+
+  @override
+  SheetOffset get targetOffset => destination;
 
   late final Ticker _ticker;
 
@@ -433,6 +445,7 @@ class SettlingSheetActivity extends SheetActivity {
 class IdleSheetActivity<T extends SheetModel> extends SheetActivity<T> {
   IdleSheetActivity({required this.targetOffset});
 
+  @override
   final SheetOffset targetOffset;
 
   @override

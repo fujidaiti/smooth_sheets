@@ -576,6 +576,29 @@ void main() {
       expect(getSheetTop(tester), 100);
     });
 
+    testWidgets('Sheet keeps following the same snap point after animateTo '
+        'returns it to that position with a non-snap destination', (
+      tester,
+    ) async {
+      final controller = SheetController();
+      addTearDown(controller.dispose);
+      await pumpSheet(tester, contentHeight: 300, controller: controller);
+      final gesture = await tester.startGesture(Offset(400, 400));
+      await gesture.moveBy(Offset(0, 50));
+      await tester.pump();
+      expect(getSheetTop(tester), greaterThan(300));
+
+      // Resolves to 300, but is not in the snap grid.
+      unawaited(controller.animateTo(SheetOffset.proportionalToViewport(0.5)));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(getSheetTop(tester), 300);
+
+      await pumpSheet(tester, contentHeight: 500, controller: controller);
+      await tester.pumpAndSettle();
+      expect(getSheetTop(tester), 100);
+    });
+
     testWidgets('animateTo with the current position does not change the '
         'snap point to follow if the destination is not a snap point', (
       tester,
