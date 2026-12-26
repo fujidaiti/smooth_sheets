@@ -313,8 +313,6 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
 
   /// The offset at which the sheet most recently settled,
   /// or null if it has never settled.
-  ///
-  /// Used to keep following the same snap point when it overlaps others.
   SheetOffset? get lastSettledOffset => _lastSettledOffset;
   SheetOffset? _lastSettledOffset;
 
