@@ -311,6 +311,20 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
   SheetActivity get activity => _activity!;
   SheetActivity? _activity;
 
+  /// The offset at which the sheet most recently settled,
+  /// or null if it has never settled.
+  SheetOffset? _lastSettledOffset;
+
+  /// The offsets that the sheet should follow when snap points overlap,
+  /// in order of priority.
+  ///
+  /// These are not necessarily snap points. For example, the destination of
+  /// [animateTo] may not be in the [snapGrid].
+  List<SheetOffset> get snapTieBreakers => [
+    ?activity.targetOffset,
+    ?_lastSettledOffset,
+  ];
+
   @mustCallSuper
   @protected
   void beginActivity(SheetActivity activity) {
@@ -425,11 +439,23 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
   }
 
   void goIdle({SheetOffset? targetOffset}) {
-    beginActivity(
-      IdleSheetActivity(
-        targetOffset: targetOffset ?? snapGrid.getSnapOffset(this, offset, 0),
-      ),
-    );
+    final settledOffset =
+        targetOffset ??
+        snapGrid.getSnapOffsetV2(
+          this,
+          offset,
+          0,
+          tieBreakers: snapTieBreakers,
+        );
+    beginActivity(IdleSheetActivity(targetOffset: settledOffset));
+    didSettle(settledOffset);
+  }
+
+  /// Called when the sheet settles at the given [offset].
+  @protected
+  @mustCallSuper
+  void didSettle(SheetOffset offset) {
+    _lastSettledOffset = offset;
   }
 
   void goBallistic(double velocity) {
@@ -479,6 +505,18 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
     Duration duration = const Duration(milliseconds: 300),
   }) {
     if (offset == newPosition.resolve(this)) {
+      // Make the sheet follow the requested snap point, because it may be
+      // moving, or following another one that overlaps it. Do nothing if the
+      // requested offset is not a snap point.
+      final snap = snapGrid.getSnapOffsetV2(
+        this,
+        offset,
+        0,
+        tieBreakers: List.filled(1, newPosition),
+      );
+      if (snap == newPosition) {
+        goIdle(targetOffset: newPosition);
+      }
       return Future.value();
     } else {
       final activity = AnimatedSheetActivity(

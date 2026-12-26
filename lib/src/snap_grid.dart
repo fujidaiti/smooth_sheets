@@ -1,7 +1,10 @@
 import 'dart:math';
 
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/physics.dart' show nearEqual;
+import 'package:meta/meta.dart';
 
 import 'model.dart';
 
@@ -29,6 +32,45 @@ abstract interface class SheetSnapGrid {
 
   /// Returns the minimum and maximum offsets.
   (SheetOffset, SheetOffset) getBoundaries(ViewportLayout layout);
+}
+
+@internal
+extension SheetSnapGridV2 on SheetSnapGrid {
+  /// Same as [getSnapOffset], but if several snap points overlap at the
+  /// resulting position in this [layout], returns the first one of
+  /// [tieBreakers] that is among them.
+  ///
+  /// Overlapping snap points may diverge in a later layout, so it matters
+  /// which one the sheet follows. If none of the [tieBreakers] is among the
+  /// overlapping snap points, the result is the same as [getSnapOffset].
+  ///
+  /// The snap points of a [SteplessSnapGrid] are its `minOffset` and
+  /// `maxOffset`. [tieBreakers] has no effect on custom [SheetSnapGrid]s.
+  // TODO(#676): Replace this with SheetSnapGrid.getSnapOffset in v2.
+  SheetOffset getSnapOffsetV2(
+    ViewportLayout layout,
+    double offset,
+    double velocity, {
+    required List<SheetOffset> tieBreakers,
+  }) {
+    final result = getSnapOffset(layout, offset, velocity);
+    final snaps = switch (this) {
+      MultiSnapGrid(:final snaps) => snaps,
+      SteplessSnapGrid(:final minOffset, :final maxOffset) => [
+        minOffset,
+        maxOffset,
+      ],
+      _ => const <SheetOffset>[],
+    };
+
+    final resolved = result.resolve(layout);
+    return tieBreakers.firstWhereOrNull(
+          (it) =>
+              snaps.contains(it) &&
+              nearEqual(it.resolve(layout), resolved, precisionErrorTolerance),
+        ) ??
+        result;
+  }
 }
 
 class SingleSnapGrid implements SheetSnapGrid {

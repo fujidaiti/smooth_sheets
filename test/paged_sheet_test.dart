@@ -383,6 +383,146 @@ void main() {
       },
     );
 
+    group('When snap points overlap', () {
+      // A transition may end before the sheet is laid out at the final size.
+      // The default interval of pumpAndSettle is too long to reproduce this.
+      const frameInterval = Duration(milliseconds: 16);
+
+      // These snap points overlap when the content height is 300.
+      const snapGrid = SheetSnapGrid(
+        snaps: [SheetOffset(1), SheetOffset.absolute(300)],
+      );
+
+      Route<void> resizableRoute({
+        required String name,
+        required ValueNotifier<double> height,
+        SheetOffset initialOffset = const SheetOffset(1),
+      }) {
+        return PagedSheetRoute(
+          initialOffset: initialOffset,
+          snapGrid: snapGrid,
+          builder: (_) => ValueListenableBuilder(
+            valueListenable: height,
+            builder: (_, value, _) => _TestPage(key: Key(name), height: value),
+          ),
+        );
+      }
+
+      testWidgets('initialOffset of the initial route is preserved', (
+        tester,
+      ) async {
+        final height = ValueNotifier<double>(300);
+        addTearDown(height.dispose);
+        final env = boilerplate(
+          initialRoute: () => resizableRoute(name: 'a', height: height),
+        );
+        await tester.pumpWidget(env.testWidget);
+        expect(env.getSheetRect(tester).top, 300);
+
+        height.value = 500;
+        await tester.pumpAndSettle(frameInterval);
+        expect(env.getSheetRect(tester).top, 100);
+      });
+
+      testWidgets('initialOffset of a pushed route is preserved', (
+        tester,
+      ) async {
+        final height = ValueNotifier<double>(300);
+        addTearDown(height.dispose);
+        final env = boilerplate(
+          initialRoute: () => PagedSheetRoute<void>(
+            builder: (_) => _TestPage(key: Key('a'), height: 400),
+          ),
+        );
+        await tester.pumpWidget(env.testWidget);
+        env.getNavigator().push(resizableRoute(name: 'b', height: height));
+        await tester.pumpAndSettle(frameInterval);
+        expect(env.getSheetRect(tester).top, 300);
+
+        height.value = 500;
+        await tester.pumpAndSettle(frameInterval);
+        expect(env.getSheetRect(tester).top, 100);
+      });
+
+      testWidgets('The last settled offset is preserved after a pop', (
+        tester,
+      ) async {
+        final height = ValueNotifier<double>(500);
+        addTearDown(height.dispose);
+        final env = boilerplate(
+          initialRoute: () => resizableRoute(
+            name: 'a',
+            height: height,
+            initialOffset: const SheetOffset.absolute(300),
+          ),
+        );
+        await tester.pumpWidget(env.testWidget);
+        expect(env.getSheetRect(tester).top, 300);
+
+        await tester.fling(find.byKey(Key('a')), Offset(0, -50), 1000);
+        await tester.pumpAndSettle(frameInterval);
+        expect(env.getSheetRect(tester).top, 100);
+
+        height.value = 300;
+        await tester.pumpAndSettle(frameInterval);
+        expect(env.getSheetRect(tester).top, 300);
+
+        env.getNavigator().push(
+          PagedSheetRoute<void>(
+            builder: (_) => _TestPage(key: Key('b'), height: 400),
+          ),
+        );
+        await tester.pumpAndSettle(frameInterval);
+        env.getNavigator().pop();
+        await tester.pumpAndSettle(frameInterval);
+        expect(env.getSheetRect(tester).top, 300);
+
+        height.value = 500;
+        await tester.pumpAndSettle(frameInterval);
+        expect(env.getSheetRect(tester).top, 100);
+      });
+
+      testWidgets('The last settled offset is preserved after a pop '
+          'without animation', (
+        tester,
+      ) async {
+        final height = ValueNotifier<double>(500);
+        addTearDown(height.dispose);
+        final env = boilerplate(
+          initialRoute: () => resizableRoute(
+            name: 'a',
+            height: height,
+            initialOffset: const SheetOffset.absolute(300),
+          ),
+        );
+        await tester.pumpWidget(env.testWidget);
+        expect(env.getSheetRect(tester).top, 300);
+
+        await tester.fling(find.byKey(Key('a')), Offset(0, -50), 1000);
+        await tester.pumpAndSettle(frameInterval);
+        expect(env.getSheetRect(tester).top, 100);
+
+        height.value = 300;
+        await tester.pumpAndSettle(frameInterval);
+        expect(env.getSheetRect(tester).top, 300);
+
+        env.getNavigator().push(
+          PagedSheetRoute<void>(
+            transitionDuration: Duration.zero,
+            builder: (_) => _TestPage(key: Key('b'), height: 400),
+          ),
+        );
+        await tester.pumpAndSettle(frameInterval);
+        env.getNavigator().pop();
+        await tester.pumpAndSettle(frameInterval);
+        expect(env.getSheetRect(tester).top, 300);
+
+        height.value = 500;
+        await tester.pumpAndSettle(frameInterval);
+        expect(env.getSheetRect(tester).top, 100);
+      });
+    });
+
     group('The last settled offset is restored after a pop '
         'without animation', () {
       late ValueNotifier<double> poppedRouteHeight;

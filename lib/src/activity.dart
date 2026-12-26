@@ -9,6 +9,7 @@ import 'package:meta/meta.dart';
 import 'drag.dart';
 import 'model.dart';
 import 'physics.dart';
+import 'snap_grid.dart';
 
 @internal
 @optionalTypeArgs
@@ -59,6 +60,12 @@ abstract class SheetActivity<T extends SheetModel> {
   /// Whether the sheet should ignore pointer events while performing
   /// this activity.
   bool get shouldIgnorePointer => false;
+
+  /// The offset at which this activity is meant to keep the sheet,
+  /// or to which it is moving the sheet.
+  ///
+  /// Null if there is no such offset, or if it is not known.
+  SheetOffset? get targetOffset => null;
 
   bool isCompatibleWith(SheetModel newOwner) => newOwner is T;
 
@@ -160,10 +167,11 @@ class InitialSheetActivity<T extends SheetModel> extends SheetActivity<T> {
   }
 
   SheetOffset _effectiveInitialOffset(ViewportLayout layout) {
-    return owner.snapGrid.getSnapOffset(
+    return owner.snapGrid.getSnapOffsetV2(
       layout,
       preferredInitialOffset.resolve(layout),
       0,
+      tieBreakers: List.filled(1, preferredInitialOffset),
     );
   }
 }
@@ -197,6 +205,9 @@ class AnimatedSheetActivity extends SheetActivity
 
   late final double _startOffset;
   late final double _endOffset;
+
+  @override
+  SheetOffset get targetOffset => destination;
 
   @override
   void init(SheetModel owner) {
@@ -280,10 +291,11 @@ class BallisticSheetActivity extends SheetActivity
   @override
   void applyNewLayout(ViewportLayout? oldLayout) {
     if (oldLayout == null) return;
-    final destination = owner.snapGrid.getSnapOffset(
+    final destination = owner.snapGrid.getSnapOffsetV2(
       oldLayout,
       owner.offset,
       velocity,
+      tieBreakers: owner.snapTieBreakers,
     );
     final endOffset = destination.resolve(owner);
     if (endOffset == owner.offset) {
@@ -348,6 +360,9 @@ class SettlingSheetActivity extends SheetActivity {
 
   /// The destination position to which the sheet should settle.
   final SheetOffset destination;
+
+  @override
+  SheetOffset get targetOffset => destination;
 
   late final Ticker _ticker;
 
@@ -430,6 +445,7 @@ class SettlingSheetActivity extends SheetActivity {
 class IdleSheetActivity<T extends SheetModel> extends SheetActivity<T> {
   IdleSheetActivity({required this.targetOffset});
 
+  @override
   final SheetOffset targetOffset;
 
   @override

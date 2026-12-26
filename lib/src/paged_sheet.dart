@@ -282,14 +282,12 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
   }
 
   @override
-  void beginActivity(SheetActivity activity) {
-    super.beginActivity(activity);
-    if (activity is IdleSheetActivity) {
-      // Saves the offset to which the current entry settles when idle,
-      // so that we can restore it when returning to this entry from another
-      // via, e.g., Navigator.pop().
-      _currentEntry?._lastSettledOffset = activity.targetOffset;
-    }
+  void didSettle(SheetOffset offset) {
+    super.didSettle(offset);
+    // Saves the offset at which the current entry settles, so that we can
+    // restore it when returning to this entry from another via, e.g.,
+    // Navigator.pop().
+    _currentEntry?._lastSettledOffset = offset;
   }
 
   @override
@@ -377,7 +375,19 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
       if (previousEntry != null && previousEntry != entry) {
         _restoreOffsetOf(entry);
       } else {
-        goIdle();
+        goIdle(
+          targetOffset: entry.snapGrid.getSnapOffsetV2(
+            // The sheet may not have been laid out at the route's final size
+            // yet.
+            copyWith(contentSize: entry._contentSize),
+            offset,
+            0,
+            tieBreakers: List.filled(
+              1,
+              entry._lastSettledOffset ?? entry.initialOffset,
+            ),
+          ),
+        );
       }
     } else {
       // The new route size is not yet available, so we cannot determine the
@@ -399,10 +409,11 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
     // The current layout may still have the size of the previous entry.
     final newLayout = copyWith(contentSize: entry._contentSize);
     final preferredOffset = entry._lastSettledOffset ?? entry.initialOffset;
-    final targetOffset = entry.snapGrid.getSnapOffset(
+    final targetOffset = entry.snapGrid.getSnapOffsetV2(
       newLayout,
       preferredOffset.resolve(newLayout),
       0,
+      tieBreakers: List.filled(1, preferredOffset),
     );
     goIdle(targetOffset: targetOffset);
 
@@ -533,10 +544,11 @@ class _PostTransitionWithoutAnimationActivity
   SheetOffset _effectiveInitialOffset(ViewportLayout layout) {
     assert(layout.contentSize == newEntry._contentSize);
     assert(newEntry._lastSettledOffset == null);
-    return newEntry.snapGrid.getSnapOffset(
+    return newEntry.snapGrid.getSnapOffsetV2(
       layout,
       newEntry.initialOffset.resolve(layout),
       velocity,
+      tieBreakers: List.filled(1, newEntry.initialOffset),
     );
   }
 }
