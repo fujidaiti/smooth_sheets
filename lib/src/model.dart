@@ -315,8 +315,11 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
   /// or null if it has never settled.
   SheetOffset? _lastSettledOffset;
 
-  /// The snap points that the sheet should follow when several of them overlap,
+  /// The offsets that the sheet should follow when snap points overlap,
   /// in order of priority.
+  ///
+  /// These are not necessarily snap points. For example, the destination of
+  /// [animateTo] may not be in the [snapGrid].
   List<SheetOffset> get snapTieBreakers => [
     ?activity.targetOffset,
     ?_lastSettledOffset,
@@ -502,8 +505,9 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
     Duration duration = const Duration(milliseconds: 300),
   }) {
     if (offset == newPosition.resolve(this)) {
-      // The sheet may be moving, or following another snap point that overlaps
-      // the requested one.
+      // Make the sheet follow the requested snap point, because it may be
+      // moving, or following another one that overlaps it. Do nothing if the
+      // requested offset is not a snap point.
       final snap = snapGrid.getSnapOffsetV2(
         this,
         offset,

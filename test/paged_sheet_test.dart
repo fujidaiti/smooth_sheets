@@ -384,8 +384,8 @@ void main() {
     );
 
     group('When snap points overlap', () {
-      // Pumps at a realistic frame rate, because a transition may end before
-      // the last frame is laid out at the final size.
+      // A transition may end before the sheet is laid out at the final size.
+      // The default interval of pumpAndSettle is too long to reproduce this.
       const frameInterval = Duration(milliseconds: 16);
 
       // These snap points overlap when the content height is 300.
