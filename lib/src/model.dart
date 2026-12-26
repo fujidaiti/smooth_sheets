@@ -311,8 +311,8 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
   SheetActivity get activity => _activity!;
   SheetActivity? _activity;
 
-  /// The offset to which the sheet was most recently meant to move,
-  /// or null if there has been no such offset.
+  /// The snap point nearest to the offset to which the sheet was most recently
+  /// meant to move, or null if there has been no such offset.
   SheetOffset? _lastTargetOffset;
 
   /// The offsets that the sheet should follow when snap points overlap,
@@ -332,7 +332,7 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
     // Update the current activity before initialization.
     _activity = activity;
     if (activity.targetOffset case final targetOffset?) {
-      didChangeTargetOffset(toSnapOffset(targetOffset));
+      didChangeTargetOffset(targetOffset);
     }
     activity.init(this);
     oldActivity?.dispose();
@@ -458,8 +458,7 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
   ///
   /// The destination of [animateTo] may not be a snap point, and such an offset
   /// can't be used to choose between overlapping snap points.
-  @protected
-  SheetOffset toSnapOffset(SheetOffset target) {
+  SheetOffset _toSnapOffset(SheetOffset target) {
     if (!hasMetrics) {
       return target;
     }
@@ -478,7 +477,7 @@ abstract class SheetModel<C extends SheetModelConfig> extends SheetModelView
   @protected
   @mustCallSuper
   void didChangeTargetOffset(SheetOffset offset) {
-    _lastTargetOffset = offset;
+    _lastTargetOffset = _toSnapOffset(offset);
   }
 
   void goBallistic(double velocity) {

@@ -607,6 +607,43 @@ void main() {
         expect(find.byId('b'), findsNothing);
         expect(tester.getTopLeft(find.byId('sheet')).dy, 100);
       });
+
+      testWidgets('animateTo is called during a swipe back gesture '
+          'and the gesture is canceled', (tester) async {
+        final navigator = await pumpSheet(tester);
+        navigator.push(
+          PagedSheetRoute<void>(
+            initialOffset: SheetOffset.absolute(300),
+            snapGrid: SheetSnapGrid(
+              snaps: [SheetOffset.absolute(300), SheetOffset(1)],
+            ),
+            builder: (_) => _TestPage(key: Key('b'), height: 500),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(find.byId('sheet')).dy, 300);
+
+        final gesture = await tester.startGesture(Offset(5, 400));
+        await gesture.moveBy(Offset(50, 0));
+        await tester.pump();
+        await gesture.moveBy(Offset(50, 0));
+        await tester.pump();
+        expect(navigator.userGestureInProgress, isTrue);
+        unawaited(controller.animateTo(SheetOffset(1)));
+        await tester.pump();
+        await gesture.moveBy(Offset(-90, 0));
+        await tester.pump(Duration(seconds: 1));
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(find.byId('b'), findsOneWidget);
+        expect(tester.getTopLeft(find.byId('sheet')).dy, 100);
+
+        // The request must not affect the previous route.
+        navigator.pop();
+        await tester.pumpAndSettle();
+        expect(find.byId('b'), findsNothing);
+        expect(tester.getTopLeft(find.byId('sheet')).dy, 400);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
     });
 
     group('The last settled offset is restored after a pop '
@@ -689,6 +726,32 @@ void main() {
         navigator.pop();
         await tester.pumpAndSettle();
         expect(getSheetTop(tester), 400);
+      });
+
+      testWidgets('repeatedly with a stepless snap grid', (tester) async {
+        final env = boilerplate(
+          initialRoute: () => PagedSheetRoute(
+            initialOffset: SheetOffset.absolute(400),
+            snapGrid: SheetSnapGrid.stepless(),
+            builder: (_) => _TestPage(key: Key('a'), height: 500),
+          ),
+        );
+        await tester.pumpWidget(env.testWidget);
+        expect(getSheetTop(tester), 200);
+
+        for (var i = 0; i < 2; i++) {
+          env.getNavigator().push(
+            PagedSheetRoute<void>(
+              transitionDuration: Duration.zero,
+              builder: (_) => _TestPage(key: Key('b'), height: 300),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(getSheetTop(tester), 300);
+          env.getNavigator().pop();
+          await tester.pumpAndSettle();
+          expect(getSheetTop(tester), 200);
+        }
       });
     });
   });

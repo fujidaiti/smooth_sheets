@@ -266,6 +266,13 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
   /// or null if there is no ongoing transition.
   _PagedSheetEntry? _destinationEntry;
 
+  /// The last target offset requested during the ongoing transition,
+  /// e.g., by [animateTo].
+  ///
+  /// It's not saved for an entry until the transition ends, because
+  /// the transition may be canceled and end with another entry.
+  SheetOffset? _pendingTargetOffset;
+
   @override
   SheetScrollConfiguration get scrollConfiguration =>
       _currentEntry?.scrollConfiguration ?? SheetScrollConfiguration.disabled;
@@ -288,18 +295,15 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
   }
 
   @override
-  SheetOffset toSnapOffset(SheetOffset target) {
-    // During a transition, the current snap grid is not that of the destination
-    // entry. The target is converted when the transition ends.
-    return _destinationEntry != null ? target : super.toSnapOffset(target);
-  }
-
-  @override
   void didChangeTargetOffset(SheetOffset offset) {
     super.didChangeTargetOffset(offset);
-    // Saves the offset for the entry, so that we can restore it when returning
-    // to this entry from another via, e.g., Navigator.pop().
-    (_destinationEntry ?? _currentEntry)?._lastTargetOffset = offset;
+    if (_destinationEntry != null) {
+      _pendingTargetOffset = offset;
+    } else {
+      // Saves the offset for the entry, so that we can restore it when
+      // returning to this entry from another via, e.g., Navigator.pop().
+      _currentEntry?._lastTargetOffset = offset;
+    }
   }
 
   @override
@@ -347,11 +351,20 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
     }
   }
 
+  void _savePendingTargetOffsetTo(_PagedSheetEntry? entry) {
+    if (_pendingTargetOffset case final offset?) {
+      entry?._lastTargetOffset = offset;
+      _pendingTargetOffset = null;
+    }
+  }
+
   void didStartTransition(
     _PagedSheetEntry targetEntry,
     Animation<double> animation,
     bool isUserGestureInProgress,
   ) {
+    // The previous transition may have been interrupted by this one.
+    _savePendingTargetOffsetTo(_destinationEntry);
     _currentEntry = null;
     _destinationEntry = targetEntry;
 
@@ -378,6 +391,7 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
   }
 
   void didEndTransition(_PagedSheetEntry entry) {
+    _savePendingTargetOffsetTo(entry);
     _currentEntry = entry;
     _destinationEntry = null;
     didChangeInternalStateOfEntry(entry);
