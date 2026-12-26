@@ -382,6 +382,63 @@ void main() {
         );
       },
     );
+
+    group('The last settled offset is restored after a pop '
+        'without animation', () {
+      late ValueNotifier<double> poppedRouteHeight;
+
+      setUp(() => poppedRouteHeight = ValueNotifier(400));
+      tearDown(() => poppedRouteHeight.dispose());
+
+      Future<NavigatorState> pumpSheetAndPushRoute(WidgetTester tester) async {
+        final env = boilerplate(
+          initialRoute: () => PagedSheetRoute(
+            initialOffset: SheetOffset.absolute(200),
+            snapGrid: SheetSnapGrid(
+              snaps: [SheetOffset.absolute(200), SheetOffset(1)],
+            ),
+            builder: (_) => _TestPage(key: Key('a'), height: 500),
+          ),
+        );
+        await tester.pumpWidget(env.testWidget);
+        expect(env.getSheetRect(tester).top, 400);
+
+        env.getNavigator().push(
+          PagedSheetRoute<void>(
+            transitionDuration: Duration.zero,
+            builder: (_) => ValueListenableBuilder(
+              valueListenable: poppedRouteHeight,
+              builder: (_, value, _) => _TestPage(key: Key('b'), height: value),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(env.getSheetRect(tester).top, 200);
+        return env.getNavigator();
+      }
+
+      double getSheetTop(WidgetTester tester) =>
+          tester.getRect(find.byType(PagedSheet)).top;
+
+      testWidgets('when the routes have different heights', (tester) async {
+        final navigator = await pumpSheetAndPushRoute(tester);
+        navigator.pop();
+        await tester.pumpAndSettle();
+        expect(getSheetTop(tester), 400);
+      });
+
+      testWidgets('when the routes have the same height', (tester) async {
+        final navigator = await pumpSheetAndPushRoute(tester);
+        // The pop does not change the layout in this case.
+        poppedRouteHeight.value = 500;
+        await tester.pumpAndSettle();
+        expect(getSheetTop(tester), 100);
+
+        navigator.pop();
+        await tester.pumpAndSettle();
+        expect(getSheetTop(tester), 400);
+      });
+    });
   });
 
   group('PagedSheet Basic Test - Declarative API', () {
