@@ -63,16 +63,11 @@ extension SheetSnapGridV2 on SheetSnapGrid {
       _ => const <SheetOffset>[],
     };
 
-    // Overlapping snap points may resolve to slightly different values due to
-    // rounding errors. For example, 0.55 * 700 is 385.00000000000006, not 385.
-    bool overlapsResult(SheetOffset snap) => nearEqual(
-      snap.resolve(layout),
-      result.resolve(layout),
-      precisionErrorTolerance,
-    );
-
+    final resolved = result.resolve(layout);
     return tieBreakers.firstWhereOrNull(
-          (it) => snaps.contains(it) && overlapsResult(it),
+          (it) =>
+              snaps.contains(it) &&
+              nearEqual(it.resolve(layout), resolved, precisionErrorTolerance),
         ) ??
         result;
   }
