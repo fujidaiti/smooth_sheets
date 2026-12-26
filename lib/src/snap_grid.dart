@@ -1,7 +1,9 @@
 import 'dart:math';
 
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/physics.dart' show nearEqual;
 import 'package:meta/meta.dart';
 
 import 'model.dart';
@@ -62,9 +64,14 @@ extension SheetSnapGridV2 on SheetSnapGrid {
         preferred == minOffset || preferred == maxOffset,
       _ => false,
     };
-    return isSnapPoint && preferred.resolve(layout) == snap.resolve(layout)
-        ? preferred
-        : snap;
+    // Overlapping snap points may resolve to slightly different values due to
+    // rounding errors. For example, 0.55 * 700 is 385.00000000000006, not 385.
+    final overlaps = nearEqual(
+      preferred.resolve(layout),
+      snap.resolve(layout),
+      precisionErrorTolerance,
+    );
+    return isSnapPoint && overlaps ? preferred : snap;
   }
 }
 

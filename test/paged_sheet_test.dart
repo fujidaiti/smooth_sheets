@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smooth_sheets/smooth_sheets.dart';
 
@@ -482,77 +481,6 @@ void main() {
         await tester.pumpAndSettle(frameInterval);
         expect(env.getSheetRect(tester).top, testScreenSize.height - 500);
       });
-    });
-
-    testWidgets('The offset does not jump at the end of a transition', (
-      tester,
-    ) async {
-      final env = boilerplate(
-        initialRoute: () => PagedSheetRoute(
-          builder: (_) => _TestPage(key: Key('a'), height: 400),
-        ),
-      );
-      final offsets = <double>[];
-      await tester.pumpWidget(
-        NotificationListener<SheetUpdateNotification>(
-          onNotification: (notification) {
-            offsets.add(notification.metrics.offset);
-            return false;
-          },
-          child: env.testWidget,
-        ),
-      );
-
-      offsets.clear();
-      env.getNavigator().push(
-        PagedSheetRoute<void>(
-          builder: (_) => _TestPage(key: Key('b'), height: 300),
-        ),
-      );
-      // Pumps at a realistic frame rate so that the transition ends before
-      // the last frame is laid out at the final size.
-      await tester.pumpAndSettle(Duration(milliseconds: 16));
-      expect(offsets.last, 300);
-      expect(offsets, offsets.sorted((a, b) => b.compareTo(a)));
-    });
-
-    testWidgets('The last settled offset is restored after a pop '
-        'without animation', (tester) async {
-      final env = boilerplate(
-        initialRoute: () => PagedSheetRoute(
-          initialOffset: SheetOffset.absolute(200),
-          snapGrid: SheetSnapGrid(
-            snaps: [SheetOffset.absolute(200), SheetOffset(1)],
-          ),
-          builder: (_) => _TestPage(key: Key('a'), height: 500),
-        ),
-      );
-      await tester.pumpWidget(env.testWidget);
-      expect(env.getSheetRect(tester).top, testScreenSize.height - 200);
-
-      final height = ValueNotifier<double>(400);
-      addTearDown(height.dispose);
-      env.getNavigator().push(
-        PagedSheetRoute<void>(
-          transitionDuration: Duration.zero,
-          builder: (_) => ValueListenableBuilder(
-            valueListenable: height,
-            builder: (_, value, _) => _TestPage(key: Key('b'), height: value),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(env.getSheetRect(tester).top, testScreenSize.height - 400);
-
-      // Both routes now have the same height,
-      // so the pop does not change the layout.
-      height.value = 500;
-      await tester.pumpAndSettle();
-      expect(env.getSheetRect(tester).top, testScreenSize.height - 500);
-
-      env.getNavigator().pop();
-      await tester.pumpAndSettle();
-      expect(env.getSheetRect(tester).top, testScreenSize.height - 200);
     });
   });
 

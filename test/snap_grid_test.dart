@@ -49,6 +49,19 @@ void main() {
       expect(result, SheetOffset.absolute(500));
     });
 
+    test('getSnapOffsetV2: always returns its snap', () {
+      final result =
+          const SingleSnapGrid(
+            snap: SheetOffset(1),
+          ).getSnapOffsetV2(
+            testLayout,
+            500,
+            0,
+            preferred: SheetOffset.absolute(500),
+          );
+      expect(result, SheetOffset(1));
+    });
+
     test('getBoundaries: min and max offsets are always the same', () {
       var result = const SingleSnapGrid(
         snap: SheetOffset.absolute(500),
@@ -115,6 +128,30 @@ void main() {
       // shift up to maintain the same visible extent: 250 + 200 = 450
       final layoutWithKeyboard = testLayout.copyWith(contentBaseline: 200);
       expect(result.resolve(layoutWithKeyboard), 450);
+    });
+
+    test('getSnapOffsetV2: returns the preferred one of '
+        'overlapping boundaries', () {
+      const minOffset = SheetOffset.absolute(500);
+      const maxOffset = SheetOffset(1);
+      for (final preferred in [minOffset, maxOffset]) {
+        final result = const SteplessSnapGrid(
+          minOffset: minOffset,
+          maxOffset: maxOffset,
+        ).getSnapOffsetV2(testLayout, 500, 0, preferred: preferred);
+        expect(result, preferred);
+      }
+    });
+
+    test('getSnapOffsetV2: ignores a preferred offset that is not '
+        'a boundary', () {
+      final result = const SteplessSnapGrid().getSnapOffsetV2(
+        testLayout,
+        500,
+        0,
+        preferred: SheetOffset.absolute(500),
+      );
+      expect(result, SheetOffset(1));
     });
 
     test('getBoundaries: always returns min and max offsets', () {
@@ -298,6 +335,19 @@ void main() {
       expect(result, SheetOffset.absolute(0));
     });
 
+    test('getSnapOffsetV2: ignores a preferred offset that is not a snap', () {
+      final result =
+          const MultiSnapGrid(
+            snaps: [SheetOffset.absolute(200), SheetOffset(1)],
+          ).getSnapOffsetV2(
+            testLayout,
+            500,
+            0,
+            preferred: SheetOffset.absolute(500),
+          );
+      expect(result, SheetOffset(1));
+    });
+
     test('getBoundaries', () {
       var result = const MultiSnapGrid(
         snaps: snaps,
@@ -479,6 +529,56 @@ void main() {
         ],
       ).getSnapOffset(testLayout, 200, 0);
       expect(result, SheetOffset.absolute(250));
+    });
+
+    // SheetOffset(1) and SheetOffset.absolute(500) overlap in the testLayout.
+    const overlappingSnapGrid = MultiSnapGrid(
+      snaps: [
+        SheetOffset.absolute(200),
+        SheetOffset(1),
+        SheetOffset.absolute(500),
+      ],
+    );
+
+    test('getSnapOffsetV2: returns the preferred one of overlapping snaps', () {
+      for (final preferred in [SheetOffset(1), SheetOffset.absolute(500)]) {
+        final result = overlappingSnapGrid.getSnapOffsetV2(
+          testLayout,
+          500,
+          0,
+          preferred: preferred,
+        );
+        expect(result, preferred);
+      }
+    });
+
+    test('getSnapOffsetV2: tolerates rounding errors when comparing snaps', () {
+      // 0.55 * 700 is 385.00000000000006 due to a rounding error.
+      const snaps = [
+        SheetOffset.absolute(50),
+        SheetOffset.absolute(385),
+        SheetOffset(0.55),
+      ];
+      for (final preferred in snaps.skip(1)) {
+        final result = const MultiSnapGrid(snaps: snaps).getSnapOffsetV2(
+          testLayout.copyWith(contentSize: Size(800, 700)),
+          385,
+          0,
+          preferred: preferred,
+        );
+        expect(result, preferred);
+      }
+    });
+
+    test('getSnapOffsetV2: ignores a preferred snap that does not overlap '
+        'the resulting one', () {
+      final result = overlappingSnapGrid.getSnapOffsetV2(
+        testLayout,
+        200,
+        0,
+        preferred: SheetOffset(1),
+      );
+      expect(result, SheetOffset.absolute(200));
     });
 
     test('getBoundaries', () {
@@ -731,90 +831,6 @@ void main() {
         ],
       ).getBoundaries(testLayout.copyWith(contentSize: Size(800, 400)));
       expect(result, (SheetOffset.absolute(0), SheetOffset.absolute(750)));
-    });
-  });
-
-  group('getSnapOffsetV2', () {
-    // SheetOffset(1) and SheetOffset.absolute(500) overlap in the testLayout.
-    const multiSnapGrid = MultiSnapGrid(
-      snaps: [
-        SheetOffset.absolute(200),
-        SheetOffset(1),
-        SheetOffset.absolute(500),
-      ],
-    );
-
-    test('MultiSnapGrid: returns the preferred one of overlapping snaps', () {
-      for (final preferred in [SheetOffset(1), SheetOffset.absolute(500)]) {
-        final result = multiSnapGrid.getSnapOffsetV2(
-          testLayout,
-          500,
-          0,
-          preferred: preferred,
-        );
-        expect(result, preferred);
-      }
-    });
-
-    test('MultiSnapGrid: ignores a preferred snap that does not overlap '
-        'the resulting one', () {
-      final result = multiSnapGrid.getSnapOffsetV2(
-        testLayout,
-        200,
-        0,
-        preferred: SheetOffset(1),
-      );
-      expect(result, SheetOffset.absolute(200));
-    });
-
-    test('MultiSnapGrid: ignores a preferred offset that is not a snap', () {
-      final result =
-          const MultiSnapGrid(
-            snaps: [SheetOffset.absolute(200), SheetOffset(1)],
-          ).getSnapOffsetV2(
-            testLayout,
-            500,
-            0,
-            preferred: SheetOffset.absolute(500),
-          );
-      expect(result, SheetOffset(1));
-    });
-
-    test('SteplessSnapGrid: returns the preferred one of '
-        'overlapping boundaries', () {
-      const minOffset = SheetOffset.absolute(500);
-      const maxOffset = SheetOffset(1);
-      for (final preferred in [minOffset, maxOffset]) {
-        final result = const SteplessSnapGrid(
-          minOffset: minOffset,
-          maxOffset: maxOffset,
-        ).getSnapOffsetV2(testLayout, 500, 0, preferred: preferred);
-        expect(result, preferred);
-      }
-    });
-
-    test('SteplessSnapGrid: ignores a preferred offset that is not '
-        'a boundary', () {
-      final result = const SteplessSnapGrid().getSnapOffsetV2(
-        testLayout,
-        500,
-        0,
-        preferred: SheetOffset.absolute(500),
-      );
-      expect(result, SheetOffset(1));
-    });
-
-    test('SingleSnapGrid: always returns its snap', () {
-      final result =
-          const SingleSnapGrid(
-            snap: SheetOffset(1),
-          ).getSnapOffsetV2(
-            testLayout,
-            500,
-            0,
-            preferred: SheetOffset.absolute(500),
-          );
-      expect(result, SheetOffset(1));
     });
   });
 }

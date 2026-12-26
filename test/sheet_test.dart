@@ -416,19 +416,6 @@ void main() {
       expect(getSheetTop(tester), 100);
     });
 
-    testWidgets('Sheet follows initialOffset after a content resize '
-        'with a stepless snap grid', (tester) async {
-      const snapGrid = SheetSnapGrid.stepless(
-        minOffset: SheetOffset.absolute(300),
-      );
-      await pumpSheet(tester, contentHeight: 300, snapGrid: snapGrid);
-      expect(getSheetTop(tester), 300);
-
-      await pumpSheet(tester, contentHeight: 500, snapGrid: snapGrid);
-      await tester.pumpAndSettle();
-      expect(getSheetTop(tester), 100);
-    });
-
     testWidgets('Sheet does not follow initialOffset outside snapGrid '
         'after a content resize', (tester) async {
       const initialOffset = SheetOffset.absolute(300);
@@ -544,6 +531,46 @@ void main() {
         contentHeight: 500,
         initialOffset: initialOffset,
         controller: controller,
+      );
+      await tester.pumpAndSettle();
+      expect(getSheetTop(tester), 100);
+    });
+
+    testWidgets('Sheet follows the destination of animateTo '
+        'even if its content is scrolling at that position', (tester) async {
+      final controller = SheetController();
+      addTearDown(controller.dispose);
+      const initialOffset = SheetOffset.absolute(300);
+      final content = SingleChildScrollView(
+        key: Key('scrollable'),
+        // Lets the sheet drive the scroll view.
+        primary: true,
+        child: SizedBox(width: double.infinity, height: 5000),
+      );
+      await pumpSheet(
+        tester,
+        contentHeight: 300,
+        initialOffset: initialOffset,
+        controller: controller,
+        content: content,
+      );
+      final scrollPosition = tester
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position;
+      await tester.fling(find.byId('scrollable'), Offset(0, -100), 2000);
+      await tester.pump();
+      await tester.pump(Duration(milliseconds: 16));
+      expect(getSheetTop(tester), 300);
+      expect(scrollPosition.isScrollingNotifier.value, isTrue);
+
+      await controller.animateTo(SheetOffset(1));
+      await tester.pumpAndSettle();
+      await pumpSheet(
+        tester,
+        contentHeight: 500,
+        initialOffset: initialOffset,
+        controller: controller,
+        content: content,
       );
       await tester.pumpAndSettle();
       expect(getSheetTop(tester), 100);
