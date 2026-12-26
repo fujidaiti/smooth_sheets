@@ -372,7 +372,8 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
     didChangeInternalStateOfEntry(entry);
     if (entry._contentSize != null) {
       // The previous entry is still set only if didStartTransition was not
-      // called, that is, the route changed without animation.
+      // called, that is, the route changed without animation. In this case,
+      // the offset is still that of the previous entry.
       if (previousEntry != null && previousEntry != entry) {
         _restoreOffsetOf(entry);
       } else {
@@ -395,7 +396,7 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
   /// Moves the sheet to the last settled offset of the [entry], or to its
   /// initial offset if it has never settled.
   void _restoreOffsetOf(_PagedSheetEntry entry) {
-    // The sheet has not been laid out at the size of the entry yet.
+    // The current layout may still have the size of the previous entry.
     final newLayout = copyWith(contentSize: entry._contentSize);
     final preferredOffset = entry._lastSettledOffset ?? entry.initialOffset;
     final targetOffset = entry.snapGrid.getSnapOffset(
@@ -405,8 +406,10 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
     );
     goIdle(targetOffset: targetOffset);
 
+    // If the size changes, the idle activity updates the offset in the next
+    // layout. Otherwise, the layout does not change, so update it here.
     final newOffset = targetOffset.resolve(newLayout);
-    if (newOffset != offset) {
+    if (contentSize == entry._contentSize && newOffset != offset) {
       offset = newOffset;
       didUpdateMetrics();
     }

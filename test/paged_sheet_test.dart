@@ -390,7 +390,10 @@ void main() {
       setUp(() => poppedRouteHeight = ValueNotifier(400));
       tearDown(() => poppedRouteHeight.dispose());
 
-      Future<NavigatorState> pumpSheetAndPushRoute(WidgetTester tester) async {
+      Future<NavigatorState> pumpSheetAndPushRoute(
+        WidgetTester tester, {
+        ValueChanged<SheetNotification>? onNotification,
+      }) async {
         final env = boilerplate(
           initialRoute: () => PagedSheetRoute(
             initialOffset: SheetOffset.absolute(200),
@@ -400,7 +403,15 @@ void main() {
             builder: (_) => _TestPage(key: Key('a'), height: 500),
           ),
         );
-        await tester.pumpWidget(env.testWidget);
+        await tester.pumpWidget(
+          NotificationListener<SheetNotification>(
+            onNotification: (notification) {
+              onNotification?.call(notification);
+              return false;
+            },
+            child: env.testWidget,
+          ),
+        );
         expect(env.getSheetRect(tester).top, 400);
 
         env.getNavigator().push(
@@ -425,6 +436,21 @@ void main() {
         navigator.pop();
         await tester.pumpAndSettle();
         expect(getSheetTop(tester), 400);
+      });
+
+      testWidgets('and listeners are notified of the new content size', (
+        tester,
+      ) async {
+        final notifiedMetrics = <SheetMetrics>[];
+        final navigator = await pumpSheetAndPushRoute(
+          tester,
+          onNotification: (it) => notifiedMetrics.add(it.metrics),
+        );
+        notifiedMetrics.clear();
+        navigator.pop();
+        await tester.pumpAndSettle();
+        expect(notifiedMetrics.map((it) => it.offset), [200]);
+        expect(notifiedMetrics.map((it) => it.contentSize.height), [500]);
       });
 
       testWidgets('when the routes have the same height', (tester) async {
