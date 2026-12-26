@@ -262,6 +262,10 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
   /// The entry shown by the sheet, or null during a transition.
   _PagedSheetEntry? _currentEntry;
 
+  /// The entry from which the sheet is transitioning,
+  /// or null if there is no ongoing transition.
+  _PagedSheetEntry? _originEntry;
+
   /// The entry to which the sheet is transitioning,
   /// or null if there is no ongoing transition.
   _PagedSheetEntry? _destinationEntry;
@@ -270,7 +274,7 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
   /// e.g., by [animateTo].
   ///
   /// It's not saved for an entry until the transition ends, because
-  /// the transition may be canceled and end with another entry.
+  /// the transition may be canceled and return to [_originEntry].
   SheetOffset? _pendingTargetOffset;
 
   @override
@@ -290,6 +294,7 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
   @override
   void dispose() {
     _currentEntry = null;
+    _originEntry = null;
     _destinationEntry = null;
     super.dispose();
   }
@@ -365,6 +370,7 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
   ) {
     // The previous transition may have been interrupted by this one.
     _savePendingTargetOffsetTo(_destinationEntry);
+    _originEntry ??= _currentEntry;
     _currentEntry = null;
     _destinationEntry = targetEntry;
 
@@ -391,8 +397,13 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
   }
 
   void didEndTransition(_PagedSheetEntry entry) {
-    _savePendingTargetOffsetTo(entry);
+    // The entry may be neither the origin nor the destination, e.g., when
+    // another route is pushed without animation during the transition.
+    _savePendingTargetOffsetTo(
+      entry == _originEntry ? entry : _destinationEntry,
+    );
     _currentEntry = entry;
+    _originEntry = null;
     _destinationEntry = null;
     didChangeInternalStateOfEntry(entry);
     if (entry._contentSize != null) {

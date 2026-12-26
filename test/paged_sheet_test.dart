@@ -608,6 +608,29 @@ void main() {
         expect(tester.getTopLeft(find.byId('sheet')).dy, 100);
       });
 
+      testWidgets('animateTo is called during a push transition '
+          'and another route is pushed without animation', (tester) async {
+        final navigator = await pumpSheet(tester);
+        navigator.push(createRoute());
+        await tester.pump();
+        await tester.pump(Duration(milliseconds: 50));
+        unawaited(controller.animateTo(SheetOffset(1)));
+        await tester.pump(Duration(milliseconds: 50));
+        navigator.push(
+          PagedSheetRoute<void>(
+            transitionDuration: Duration.zero,
+            initialOffset: SheetOffset.absolute(200),
+            snapGrid: SheetSnapGrid(
+              snaps: [SheetOffset.absolute(200), SheetOffset(1)],
+            ),
+            builder: (_) => _TestPage(key: Key('c'), height: 400),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byId('c'), findsOneWidget);
+        expect(tester.getTopLeft(find.byId('sheet')).dy, 400);
+      });
+
       testWidgets('animateTo is called during a swipe back gesture '
           'and the gesture is canceled', (tester) async {
         final navigator = await pumpSheet(tester);
