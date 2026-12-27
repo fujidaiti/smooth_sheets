@@ -622,39 +622,42 @@ void main() {
         expect(tester.getTopLeft(find.byId('sheet')).dy, 400);
       });
 
-      testWidgets('animateTo is called during a pop transition '
-          'with a duration shorter than the transition', (tester) async {
-        final navigator = await pumpSheet(
-          tester,
-          snaps: [
-            SheetOffset.absolute(200),
-            SheetOffset.absolute(400),
-            SheetOffset(1),
-          ],
+      testWidgets('animateTo is called during a swipe back gesture '
+          'and the gesture is canceled', (tester) async {
+        final navigator = await pumpSheet(tester);
+        navigator.push(
+          PagedSheetRoute<void>(
+            initialOffset: SheetOffset.absolute(300),
+            snapGrid: SheetSnapGrid(
+              snaps: [SheetOffset.absolute(300), SheetOffset(1)],
+            ),
+            builder: (_) => _TestPage(key: Key('b'), height: 500),
+          ),
         );
-        navigator.push(createRoute(height: 300));
         await tester.pumpAndSettle();
-        navigator.pop();
-        await tester.pump();
-        await tester.pump(Duration(milliseconds: 50));
+        expect(tester.getTopLeft(find.byId('sheet')).dy, 300);
 
-        var isCompleted = false;
-        unawaited(
-          controller
-              .animateTo(
-                SheetOffset.absolute(400),
-                duration: Duration(milliseconds: 50),
-              )
-              .whenComplete(() => isCompleted = true),
-        );
+        final gesture = await tester.startGesture(Offset(5, 400));
+        await gesture.moveBy(Offset(50, 0));
         await tester.pump();
-        await tester.pump(Duration(milliseconds: 60));
-        expect(isCompleted, isFalse);
-        await tester.pumpAndSettle(Duration(milliseconds: 16));
-        expect(isCompleted, isTrue);
+        await gesture.moveBy(Offset(50, 0));
+        await tester.pump();
+        expect(navigator.userGestureInProgress, isTrue);
+        unawaited(controller.animateTo(SheetOffset(1)));
+        await tester.pump();
+        await gesture.moveBy(Offset(-90, 0));
+        await tester.pump(Duration(seconds: 1));
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(find.byId('b'), findsOneWidget);
+        expect(tester.getTopLeft(find.byId('sheet')).dy, 100);
+
+        // The request must not affect the previous route.
+        navigator.pop();
+        await tester.pumpAndSettle();
         expect(find.byId('b'), findsNothing);
-        expect(tester.getTopLeft(find.byId('sheet')).dy, 200);
-      });
+        expect(tester.getTopLeft(find.byId('sheet')).dy, 400);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
     });
 
     group('The last settled offset is restored after a pop '
@@ -739,6 +742,110 @@ void main() {
         expect(getSheetTop(tester), 400);
       });
     });
+  });
+
+  group('PagedSheet with a shared top bar', () {
+    late SheetController controller;
+
+    setUp(() => controller = SheetController());
+    tearDown(() => controller.dispose());
+
+    Future<NavigatorState> pumpSheet(WidgetTester tester) async {
+      final navigatorKey = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SheetViewport(
+            child: PagedSheet(
+              controller: controller,
+              builder: (_, navigator) => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(height: 50),
+                  Flexible(child: navigator),
+                ],
+              ),
+              navigator: Navigator(
+                key: navigatorKey,
+                onGenerateRoute: (_) => PagedSheetRoute<void>(
+                  snapGrid: SheetSnapGrid(
+                    snaps: [SheetOffset.absolute(200), SheetOffset(1)],
+                  ),
+                  builder: (_) => _TestPage(key: Key('a'), height: 400),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(controller.value, 450);
+      return navigatorKey.currentState!;
+    }
+
+    Future<List<double>> recordOffsets(WidgetTester tester) async {
+      final offsets = <double>[];
+      do {
+        await tester.pump(Duration(milliseconds: 16));
+        offsets.add(controller.value!);
+      } while (tester.hasRunningAnimations);
+      return offsets;
+    }
+
+    testWidgets('does not move during a transition between routes '
+        'of the same height', (tester) async {
+      final navigator = await pumpSheet(tester);
+      navigator.push(
+        PagedSheetRoute<void>(
+          builder: (_) => _TestPage(key: Key('b'), height: 400),
+        ),
+      );
+      expect(await recordOffsets(tester), everyElement(450));
+
+      navigator.pop();
+      expect(await recordOffsets(tester), everyElement(450));
+    });
+
+    testWidgets('stays between the initial and final offsets during '
+        'a transition between routes of different heights', (tester) async {
+      final navigator = await pumpSheet(tester);
+      navigator.push(
+        PagedSheetRoute<void>(
+          builder: (_) => _TestPage(key: Key('b'), height: 300),
+        ),
+      );
+      expect(
+        await recordOffsets(tester),
+        everyElement(inInclusiveRange(350, 450)),
+      );
+      expect(controller.value, 350);
+
+      navigator.pop();
+      expect(
+        await recordOffsets(tester),
+        everyElement(inInclusiveRange(350, 450)),
+      );
+      expect(controller.value, 450);
+    });
+
+    for (final duration in [Duration.zero, Duration(milliseconds: 300)]) {
+      testWidgets('returns to the last offset after a route is removed '
+          'with a transition duration of $duration', (tester) async {
+        final navigator = await pumpSheet(tester);
+        unawaited(controller.animateTo(SheetOffset.absolute(200)));
+        await tester.pumpAndSettle();
+        expect(controller.value, 200);
+
+        final route = PagedSheetRoute<void>(
+          transitionDuration: duration,
+          builder: (_) => _TestPage(key: Key('b'), height: 400),
+        );
+        navigator.push(route);
+        await tester.pump();
+        await tester.pump(Duration(milliseconds: 200));
+        navigator.removeRoute(route);
+        await tester.pumpAndSettle();
+        expect(controller.value, 200);
+      });
+    }
   });
 
   group('PagedSheet Basic Test - Declarative API', () {
