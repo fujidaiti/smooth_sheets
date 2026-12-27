@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smooth_sheets/smooth_sheets.dart';
@@ -362,5 +364,255 @@ void main() {
         );
       },
     );
+  });
+
+  group('When snap points overlap', () {
+    // SheetOffset(1) and SheetOffset.absolute(300) overlap when the content
+    // height is 300. The grid prefers the latter when there is a tie.
+    const overlappingSnapGrid = SheetSnapGrid(
+      snaps: [
+        SheetOffset.absolute(100),
+        SheetOffset(1),
+        SheetOffset.absolute(300),
+      ],
+    );
+
+    Future<void> pumpSheet(
+      WidgetTester tester, {
+      required double contentHeight,
+      SheetOffset initialOffset = const SheetOffset(1),
+      SheetSnapGrid snapGrid = overlappingSnapGrid,
+      SheetController? controller,
+      Widget? content,
+    }) {
+      return tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SheetViewport(
+            child: Sheet(
+              key: Key('sheet'),
+              controller: controller,
+              initialOffset: initialOffset,
+              snapGrid: snapGrid,
+              scrollConfiguration: SheetScrollConfiguration(),
+              child: SizedBox(height: contentHeight, child: content),
+            ),
+          ),
+        ),
+      );
+    }
+
+    double getSheetTop(WidgetTester tester) =>
+        tester.getRect(find.byId('sheet')).top;
+
+    testWidgets('Sheet follows initialOffset after a content resize', (
+      tester,
+    ) async {
+      await pumpSheet(tester, contentHeight: 300);
+      expect(getSheetTop(tester), 300);
+
+      await pumpSheet(tester, contentHeight: 500);
+      await tester.pumpAndSettle();
+      expect(getSheetTop(tester), 100);
+    });
+
+    testWidgets('Sheet does not follow initialOffset outside snapGrid '
+        'after a content resize', (tester) async {
+      const initialOffset = SheetOffset.absolute(300);
+      const snapGrid = SheetSnapGrid(snaps: [SheetOffset(0.5), SheetOffset(1)]);
+      await pumpSheet(
+        tester,
+        contentHeight: 300,
+        initialOffset: initialOffset,
+        snapGrid: snapGrid,
+      );
+      expect(getSheetTop(tester), 300);
+
+      await pumpSheet(
+        tester,
+        contentHeight: 500,
+        initialOffset: initialOffset,
+        snapGrid: snapGrid,
+      );
+      await tester.pumpAndSettle();
+      expect(getSheetTop(tester), 100);
+    });
+
+    testWidgets('Sheet keeps following the same snap point '
+        'after a tap on scrollable content', (tester) async {
+      final content = ListView(
+        key: Key('list'),
+        children: const [SizedBox(height: 1000)],
+      );
+      await pumpSheet(tester, contentHeight: 300, content: content);
+      await tester.tap(find.byId('list'));
+      await tester.pumpAndSettle();
+      expect(getSheetTop(tester), 300);
+
+      await pumpSheet(tester, contentHeight: 500, content: content);
+      await tester.pumpAndSettle();
+      expect(getSheetTop(tester), 100);
+    });
+
+    testWidgets('Sheet keeps following the same snap point '
+        'after being dragged and returning to it', (tester) async {
+      await pumpSheet(tester, contentHeight: 300);
+      final gesture = await tester.startGesture(Offset(400, 400));
+      await gesture.moveBy(Offset(0, 50));
+      await tester.pump(Duration(seconds: 1));
+      expect(getSheetTop(tester), greaterThan(300));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(getSheetTop(tester), 300);
+
+      await pumpSheet(tester, contentHeight: 500);
+      await tester.pumpAndSettle();
+      expect(getSheetTop(tester), 100);
+    });
+
+    testWidgets('Sheet keeps following the same snap point when the content '
+        'is resized while returning to it', (tester) async {
+      await pumpSheet(tester, contentHeight: 300);
+      final gesture = await tester.startGesture(Offset(400, 400));
+      await gesture.moveBy(Offset(0, 50));
+      await tester.pump(Duration(seconds: 1));
+      await gesture.up();
+      await tester.pump();
+      await tester.pump(Duration(milliseconds: 16));
+      expect(getSheetTop(tester), greaterThan(300));
+
+      await pumpSheet(tester, contentHeight: 500);
+      await tester.pumpAndSettle();
+      expect(getSheetTop(tester), 100);
+    });
+
+    testWidgets('Sheet follows the destination of animateTo', (tester) async {
+      final controller = SheetController();
+      addTearDown(controller.dispose);
+      const initialOffset = SheetOffset.absolute(100);
+      await pumpSheet(
+        tester,
+        contentHeight: 300,
+        initialOffset: initialOffset,
+        controller: controller,
+      );
+      expect(getSheetTop(tester), 500);
+
+      unawaited(controller.animateTo(SheetOffset(1)));
+      await tester.pumpAndSettle();
+      expect(getSheetTop(tester), 300);
+
+      await pumpSheet(
+        tester,
+        contentHeight: 500,
+        initialOffset: initialOffset,
+        controller: controller,
+      );
+      await tester.pumpAndSettle();
+      expect(getSheetTop(tester), 100);
+    });
+
+    testWidgets('Sheet follows the destination of animateTo '
+        'even if it is already at that position', (tester) async {
+      final controller = SheetController();
+      addTearDown(controller.dispose);
+      const initialOffset = SheetOffset.absolute(300);
+      await pumpSheet(
+        tester,
+        contentHeight: 300,
+        initialOffset: initialOffset,
+        controller: controller,
+      );
+      expect(getSheetTop(tester), 300);
+
+      await controller.animateTo(SheetOffset(1));
+      await pumpSheet(
+        tester,
+        contentHeight: 500,
+        initialOffset: initialOffset,
+        controller: controller,
+      );
+      await tester.pumpAndSettle();
+      expect(getSheetTop(tester), 100);
+    });
+
+    testWidgets('Sheet follows the destination of animateTo '
+        'even if its content is scrolling at that position', (tester) async {
+      final controller = SheetController();
+      addTearDown(controller.dispose);
+      const initialOffset = SheetOffset.absolute(300);
+      final content = SingleChildScrollView(
+        key: Key('scrollable'),
+        // Lets the sheet drive the scroll view.
+        primary: true,
+        child: SizedBox(width: double.infinity, height: 5000),
+      );
+      await pumpSheet(
+        tester,
+        contentHeight: 300,
+        initialOffset: initialOffset,
+        controller: controller,
+        content: content,
+      );
+      final scrollPosition = tester
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position;
+      await tester.fling(find.byId('scrollable'), Offset(0, -100), 2000);
+      await tester.pump();
+      await tester.pump(Duration(milliseconds: 16));
+      expect(getSheetTop(tester), 300);
+      expect(scrollPosition.isScrollingNotifier.value, isTrue);
+
+      await controller.animateTo(SheetOffset(1));
+      await tester.pumpAndSettle();
+      await pumpSheet(
+        tester,
+        contentHeight: 500,
+        initialOffset: initialOffset,
+        controller: controller,
+        content: content,
+      );
+      await tester.pumpAndSettle();
+      expect(getSheetTop(tester), 100);
+    });
+
+    testWidgets('Sheet keeps following the same snap point after animateTo '
+        'returns it to that position with a non-snap destination', (
+      tester,
+    ) async {
+      final controller = SheetController();
+      addTearDown(controller.dispose);
+      await pumpSheet(tester, contentHeight: 300, controller: controller);
+      final gesture = await tester.startGesture(Offset(400, 400));
+      await gesture.moveBy(Offset(0, 50));
+      await tester.pump();
+      expect(getSheetTop(tester), greaterThan(300));
+
+      // Resolves to 300, but is not in the snap grid.
+      unawaited(controller.animateTo(SheetOffset.proportionalToViewport(0.5)));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(getSheetTop(tester), 300);
+
+      await pumpSheet(tester, contentHeight: 500, controller: controller);
+      await tester.pumpAndSettle();
+      expect(getSheetTop(tester), 100);
+    });
+
+    testWidgets('animateTo with the current position does not change the '
+        'snap point to follow if the destination is not a snap point', (
+      tester,
+    ) async {
+      final controller = SheetController();
+      addTearDown(controller.dispose);
+      await pumpSheet(tester, contentHeight: 300, controller: controller);
+      expect(getSheetTop(tester), 300);
+
+      // Resolves to 300, but is not in the snap grid.
+      await controller.animateTo(SheetOffset.proportionalToViewport(0.5));
+      await pumpSheet(tester, contentHeight: 500, controller: controller);
+      await tester.pumpAndSettle();
+      expect(getSheetTop(tester), 100);
+    });
   });
 }

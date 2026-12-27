@@ -276,6 +276,14 @@ class MockSheetModel<C extends _i4.SheetModelConfig> extends _i1.Mock
           as _i7.SheetActivity<_i4.SheetModel<_i4.SheetModelConfig>>);
 
   @override
+  List<_i4.SheetOffset> get snapTieBreakers =>
+      (super.noSuchMethod(
+            Invocation.getter(#snapTieBreakers),
+            returnValue: <_i4.SheetOffset>[],
+          )
+          as List<_i4.SheetOffset>);
+
+  @override
   set offset(double? value) => super.noSuchMethod(
     Invocation.setter(#offset, value),
     returnValueForMissingStub: null,
@@ -345,6 +353,12 @@ class MockSheetModel<C extends _i4.SheetModelConfig> extends _i1.Mock
   @override
   void goIdle({_i4.SheetOffset? targetOffset}) => super.noSuchMethod(
     Invocation.method(#goIdle, [], {#targetOffset: targetOffset}),
+    returnValueForMissingStub: null,
+  );
+
+  @override
+  void didSettle(_i4.SheetOffset? offset) => super.noSuchMethod(
+    Invocation.method(#didSettle, [offset]),
     returnValueForMissingStub: null,
   );
 
