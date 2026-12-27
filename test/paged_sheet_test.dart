@@ -482,6 +482,126 @@ void main() {
         expect(env.getSheetRect(tester).top, 100);
       });
     });
+
+    group('The sheet is at the correct offset after', () {
+      late SheetController controller;
+
+      setUp(() => controller = SheetController());
+      tearDown(() => controller.dispose());
+
+      Future<NavigatorState> pumpSheet(
+        WidgetTester tester, {
+        List<SheetOffset> snaps = const [
+          SheetOffset.absolute(200),
+          SheetOffset(1),
+        ],
+      }) async {
+        final navigatorKey = GlobalKey<NavigatorState>();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SheetViewport(
+              child: PagedSheet(
+                key: Key('sheet'),
+                controller: controller,
+                navigator: Navigator(
+                  key: navigatorKey,
+                  onGenerateRoute: (_) => PagedSheetRoute<void>(
+                    initialOffset: SheetOffset.absolute(200),
+                    snapGrid: SheetSnapGrid(snaps: snaps),
+                    builder: (_) => _TestPage(key: Key('a'), height: 500),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.getTopLeft(find.byId('sheet')).dy, 400);
+        return navigatorKey.currentState!;
+      }
+
+      PagedSheetRoute<void> createRoute({double height = 500}) =>
+          PagedSheetRoute<void>(
+            transitionDuration: Duration(milliseconds: 300),
+            builder: (_) => _TestPage(key: Key('b'), height: height),
+          );
+
+      testWidgets('animateTo is called during a pop transition', (
+        tester,
+      ) async {
+        final navigator = await pumpSheet(tester);
+        navigator.push(createRoute());
+        await tester.pumpAndSettle();
+        navigator.pop();
+        await tester.pump();
+        await tester.pump(Duration(milliseconds: 50));
+        unawaited(
+          controller.animateTo(
+            SheetOffset(1),
+            duration: Duration(milliseconds: 100),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byId('b'), findsNothing);
+        expect(tester.getTopLeft(find.byId('sheet')).dy, 100);
+      });
+
+      testWidgets('animateTo is called during a push transition '
+          'and another route is pushed without animation', (tester) async {
+        final navigator = await pumpSheet(tester);
+        navigator.push(createRoute());
+        await tester.pump();
+        await tester.pump(Duration(milliseconds: 50));
+        unawaited(controller.animateTo(SheetOffset(1)));
+        await tester.pump(Duration(milliseconds: 50));
+        navigator.push(
+          PagedSheetRoute<void>(
+            transitionDuration: Duration.zero,
+            initialOffset: SheetOffset.absolute(200),
+            snapGrid: SheetSnapGrid(
+              snaps: [SheetOffset.absolute(200), SheetOffset(1)],
+            ),
+            builder: (_) => _TestPage(key: Key('c'), height: 400),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byId('c'), findsOneWidget);
+        expect(tester.getTopLeft(find.byId('sheet')).dy, 400);
+      });
+
+      testWidgets('animateTo is called during a pop transition '
+          'with a duration shorter than the transition', (tester) async {
+        final navigator = await pumpSheet(
+          tester,
+          snaps: [
+            SheetOffset.absolute(200),
+            SheetOffset.absolute(400),
+            SheetOffset(1),
+          ],
+        );
+        navigator.push(createRoute(height: 300));
+        await tester.pumpAndSettle();
+        navigator.pop();
+        await tester.pump();
+        await tester.pump(Duration(milliseconds: 50));
+
+        var isCompleted = false;
+        unawaited(
+          controller
+              .animateTo(
+                SheetOffset.absolute(400),
+                duration: Duration(milliseconds: 50),
+              )
+              .whenComplete(() => isCompleted = true),
+        );
+        await tester.pump();
+        await tester.pump(Duration(milliseconds: 60));
+        expect(isCompleted, isFalse);
+        await tester.pumpAndSettle(Duration(milliseconds: 16));
+        expect(isCompleted, isTrue);
+        expect(find.byId('b'), findsNothing);
+        expect(tester.getTopLeft(find.byId('sheet')).dy, 200);
+      });
+    });
   });
 
   group('PagedSheet Basic Test - Declarative API', () {
