@@ -484,6 +484,86 @@ void main() {
     });
   });
 
+  group('PagedSheet with a shared top bar', () {
+    late SheetController controller;
+
+    setUp(() => controller = SheetController());
+    tearDown(() => controller.dispose());
+
+    Future<NavigatorState> pumpSheet(WidgetTester tester) async {
+      final navigatorKey = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SheetViewport(
+            child: PagedSheet(
+              controller: controller,
+              builder: (_, navigator) => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(height: 50),
+                  Flexible(child: navigator),
+                ],
+              ),
+              navigator: Navigator(
+                key: navigatorKey,
+                onGenerateRoute: (_) => PagedSheetRoute<void>(
+                  builder: (_) => _TestPage(key: Key('a'), height: 400),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(controller.value, 450);
+      return navigatorKey.currentState!;
+    }
+
+    Future<List<double>> recordOffsets(WidgetTester tester) async {
+      final offsets = <double>[];
+      do {
+        await tester.pump(Duration(milliseconds: 16));
+        offsets.add(controller.value!);
+      } while (tester.hasRunningAnimations);
+      return offsets;
+    }
+
+    testWidgets('does not move during a transition between routes '
+        'of the same height', (tester) async {
+      final navigator = await pumpSheet(tester);
+      navigator.push(
+        PagedSheetRoute<void>(
+          builder: (_) => _TestPage(key: Key('b'), height: 400),
+        ),
+      );
+      expect(await recordOffsets(tester), everyElement(450));
+
+      navigator.pop();
+      expect(await recordOffsets(tester), everyElement(450));
+    });
+
+    testWidgets('stays between the initial and final offsets during '
+        'a transition between routes of different heights', (tester) async {
+      final navigator = await pumpSheet(tester);
+      navigator.push(
+        PagedSheetRoute<void>(
+          builder: (_) => _TestPage(key: Key('b'), height: 300),
+        ),
+      );
+      expect(
+        await recordOffsets(tester),
+        everyElement(inInclusiveRange(350, 450)),
+      );
+      expect(controller.value, 350);
+
+      navigator.pop();
+      expect(
+        await recordOffsets(tester),
+        everyElement(inInclusiveRange(350, 450)),
+      );
+      expect(controller.value, 450);
+    });
+  });
+
   group('PagedSheet Basic Test - Declarative API', () {
     ({Widget testWidget, ValueNotifier<List<Page<dynamic>>> pagesNotifier})
     boilerplate({required Page<dynamic> initialPage}) {

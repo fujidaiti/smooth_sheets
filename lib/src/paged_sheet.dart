@@ -261,6 +261,12 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
 
   _PagedSheetEntry? _currentEntry;
 
+  /// The current size of the navigator.
+  ///
+  /// The content of the sheet may be larger than this, because
+  /// [PagedSheet.builder] can add shared widgets such as a top bar.
+  late Size _navigatorSize;
+
   @override
   SheetScrollConfiguration get scrollConfiguration =>
       _currentEntry?.scrollConfiguration ?? SheetScrollConfiguration.disabled;
@@ -343,6 +349,15 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
     }
   }
 
+  /// Returns the layout that the sheet will have after the navigator is resized
+  /// to fit the [entry].
+  ViewportLayout _getFinalLayout(_PagedSheetEntry entry) {
+    final heightDelta = entry._contentSize!.height - _navigatorSize.height;
+    return copyWith(
+      contentSize: Size(contentSize.width, contentSize.height + heightDelta),
+    );
+  }
+
   void didStartTransition(
     _PagedSheetEntry targetEntry,
     Animation<double> animation,
@@ -379,7 +394,7 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
       goIdle(
         targetOffset: entry.snapGrid.getSnapOffsetV2(
           // The sheet may not have been laid out at the route's final size yet.
-          copyWith(contentSize: entry._contentSize),
+          _getFinalLayout(entry),
           offset,
           0,
           tieBreakers: List.filled(
@@ -461,13 +476,12 @@ class _TransitionActivity extends SheetActivity<_PagedSheetModel> {
   }
 
   void _onAnimationTick() {
-    final targetSize = destinationEntry._contentSize;
-    if (targetSize == null) {
+    if (destinationEntry._contentSize == null) {
       // The new route is not yet laid out.
       return;
     }
 
-    final layoutAfterTransition = owner.copyWith(contentSize: targetSize);
+    final layoutAfterTransition = owner._getFinalLayout(destinationEntry);
     final preferredEndOffset =
         destinationEntry._lastSettledOffset ?? destinationEntry.initialOffset;
     final endOffset = destinationEntry.snapGrid.getSnapOffset(
@@ -518,7 +532,6 @@ class _PostTransitionWithoutAnimationActivity
   }
 
   SheetOffset _effectiveInitialOffset(ViewportLayout layout) {
-    assert(layout.contentSize == newEntry._contentSize);
     assert(newEntry._lastSettledOffset == null);
     return newEntry.snapGrid.getSnapOffsetV2(
       layout,
@@ -581,9 +594,17 @@ class PagedSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget content = NavigatorResizable(
-      interpolationCurve: transitionCurve,
-      child: _NavigatorEventDispatcher(child: navigator),
+    Widget content = Builder(
+      builder: (context) {
+        final model = SheetModelOwner.of(context)! as _PagedSheetModel;
+        return _ContentLayoutObserver(
+          onContentSizeChanged: (size) => model._navigatorSize = size,
+          child: NavigatorResizable(
+            interpolationCurve: transitionCurve,
+            child: _NavigatorEventDispatcher(child: navigator),
+          ),
+        );
+      },
     );
     if (builder case final builder?) {
       content = builder(context, content);
@@ -700,8 +721,8 @@ class _NavigatorEventDispatcherState extends State<_NavigatorEventDispatcher>
   }
 }
 
-class _RouteContentLayoutObserver extends SingleChildRenderObjectWidget {
-  const _RouteContentLayoutObserver({
+class _ContentLayoutObserver extends SingleChildRenderObjectWidget {
+  const _ContentLayoutObserver({
     required this.onContentSizeChanged,
     required super.child,
   });
@@ -710,20 +731,20 @@ class _RouteContentLayoutObserver extends SingleChildRenderObjectWidget {
 
   @override
   RenderObject createRenderObject(BuildContext context) {
-    return _RenderRouteContentLayoutObserver(onContentSizeChanged);
+    return _RenderContentLayoutObserver(onContentSizeChanged);
   }
 
   @override
   void updateRenderObject(
     BuildContext context,
-    _RenderRouteContentLayoutObserver renderObject,
+    _RenderContentLayoutObserver renderObject,
   ) {
     renderObject.onContentSizeChanged = onContentSizeChanged;
   }
 }
 
-class _RenderRouteContentLayoutObserver extends RenderProxyBox {
-  _RenderRouteContentLayoutObserver(this.onContentSizeChanged);
+class _RenderContentLayoutObserver extends RenderProxyBox {
+  _RenderContentLayoutObserver(this.onContentSizeChanged);
 
   ValueChanged<Size> onContentSizeChanged;
 
@@ -831,7 +852,7 @@ abstract class _BasePagedSheetRoute<T> extends PageRoute<T>
     Animation<double> secondaryAnimation,
   ) {
     return ResizableNavigatorRouteContentBoundary(
-      child: _RouteContentLayoutObserver(
+      child: _ContentLayoutObserver(
         onContentSizeChanged: (size) => _contentSize = size,
         child: DraggableScrollableSheetContent(
           scrollConfiguration: scrollConfiguration,
