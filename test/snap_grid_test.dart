@@ -49,6 +49,19 @@ void main() {
       expect(result, SheetOffset.absolute(500));
     });
 
+    test('getSnapOffsetV2: always returns its snap', () {
+      final result =
+          const SingleSnapGrid(
+            snap: SheetOffset(1),
+          ).getSnapOffsetV2(
+            testLayout,
+            500,
+            0,
+            tieBreakers: [SheetOffset.absolute(500)],
+          );
+      expect(result, SheetOffset(1));
+    });
+
     test('getBoundaries: min and max offsets are always the same', () {
       var result = const SingleSnapGrid(
         snap: SheetOffset.absolute(500),
@@ -115,6 +128,30 @@ void main() {
       // shift up to maintain the same visible extent: 250 + 200 = 450
       final layoutWithKeyboard = testLayout.copyWith(contentBaseline: 200);
       expect(result.resolve(layoutWithKeyboard), 450);
+    });
+
+    test('getSnapOffsetV2: returns the tie-breaker among '
+        'overlapping boundaries', () {
+      const minOffset = SheetOffset.absolute(500);
+      const maxOffset = SheetOffset(1);
+      for (final tieBreaker in [minOffset, maxOffset]) {
+        final result = const SteplessSnapGrid(
+          minOffset: minOffset,
+          maxOffset: maxOffset,
+        ).getSnapOffsetV2(testLayout, 500, 0, tieBreakers: [tieBreaker]);
+        expect(result, tieBreaker);
+      }
+    });
+
+    test('getSnapOffsetV2: ignores a tie-breaker that is not '
+        'a boundary', () {
+      final result = const SteplessSnapGrid().getSnapOffsetV2(
+        testLayout,
+        500,
+        0,
+        tieBreakers: [SheetOffset.absolute(500)],
+      );
+      expect(result, SheetOffset(1));
     });
 
     test('getBoundaries: always returns min and max offsets', () {
@@ -298,6 +335,19 @@ void main() {
       expect(result, SheetOffset.absolute(0));
     });
 
+    test('getSnapOffsetV2: ignores a tie-breaker that is not a snap', () {
+      final result =
+          const MultiSnapGrid(
+            snaps: [SheetOffset.absolute(200), SheetOffset(1)],
+          ).getSnapOffsetV2(
+            testLayout,
+            500,
+            0,
+            tieBreakers: [SheetOffset.absolute(500)],
+          );
+      expect(result, SheetOffset(1));
+    });
+
     test('getBoundaries', () {
       var result = const MultiSnapGrid(
         snaps: snaps,
@@ -479,6 +529,76 @@ void main() {
         ],
       ).getSnapOffset(testLayout, 200, 0);
       expect(result, SheetOffset.absolute(250));
+    });
+
+    // SheetOffset(1) and SheetOffset.absolute(500) overlap in the testLayout.
+    const overlappingSnapGrid = MultiSnapGrid(
+      snaps: [
+        SheetOffset.absolute(200),
+        SheetOffset(1),
+        SheetOffset.absolute(500),
+      ],
+    );
+
+    test(
+      'getSnapOffsetV2: returns the tie-breaker among overlapping snaps',
+      () {
+        for (final tieBreaker in [SheetOffset(1), SheetOffset.absolute(500)]) {
+          final result = overlappingSnapGrid.getSnapOffsetV2(
+            testLayout,
+            500,
+            0,
+            tieBreakers: [tieBreaker],
+          );
+          expect(result, tieBreaker);
+        }
+      },
+    );
+
+    test('getSnapOffsetV2: returns the first applicable tie-breaker', () {
+      final result = overlappingSnapGrid.getSnapOffsetV2(
+        testLayout,
+        500,
+        0,
+        tieBreakers: [
+          // Not a snap.
+          SheetOffset.proportionalToViewport(500 / testScreenSize.height),
+          // Does not overlap the resulting snap.
+          SheetOffset.absolute(200),
+          SheetOffset(1),
+          SheetOffset.absolute(500),
+        ],
+      );
+      expect(result, SheetOffset(1));
+    });
+
+    test('getSnapOffsetV2: tolerates rounding errors when comparing snaps', () {
+      // 0.55 * 700 is 385.00000000000006 due to a rounding error.
+      const snaps = [
+        SheetOffset.absolute(50),
+        SheetOffset.absolute(385),
+        SheetOffset(0.55),
+      ];
+      for (final tieBreaker in snaps.skip(1)) {
+        final result = const MultiSnapGrid(snaps: snaps).getSnapOffsetV2(
+          testLayout.copyWith(contentSize: Size(800, 700)),
+          385,
+          0,
+          tieBreakers: [tieBreaker],
+        );
+        expect(result, tieBreaker);
+      }
+    });
+
+    test('getSnapOffsetV2: ignores a tie-breaker that does not overlap '
+        'the resulting one', () {
+      final result = overlappingSnapGrid.getSnapOffsetV2(
+        testLayout,
+        200,
+        0,
+        tieBreakers: [SheetOffset(1)],
+      );
+      expect(result, SheetOffset.absolute(200));
     });
 
     test('getBoundaries', () {
