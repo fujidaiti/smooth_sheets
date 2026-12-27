@@ -332,7 +332,7 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
     // unchanged, which happens when the new route has the same size as
     // the previous one. The activity must be notified even in that case,
     // because otherwise it never ends and the sheet keeps ignoring pointers.
-    if (activity case final _PostTransitionWithoutAnimationActivity activity) {
+    if (activity is _PostTransitionWithoutAnimationActivity) {
       activity.applyNewLayout(layout);
     }
   }

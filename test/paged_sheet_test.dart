@@ -2447,23 +2447,23 @@ void main() {
         WidgetTester tester, {
         required ValueGetter<int> getTapCount,
       }) async {
-        await tester.tapAt(Offset(400, testScreenSize.height - 100));
+        await tester.tapAt(Offset(400, 500));
         await tester.pumpAndSettle();
         expect(getTapCount(), 1);
 
         await tester.flingFrom(
-          Offset(400, testScreenSize.height - 150),
+          Offset(400, 450),
           const Offset(0, 100),
           1000,
         );
         await tester.pumpAndSettle();
-        expect(getSheetTop(tester), testScreenSize.height - 200);
+        expect(getSheetTop(tester), 400);
       }
 
       testWidgets('When pushing a route', (tester) async {
         var tapCount = 0;
         final navigator = await pumpImperativeSheet(tester);
-        expect(getSheetTop(tester), testScreenSize.height - 200);
+        expect(getSheetTop(tester), 400);
 
         navigator.push(
           PagedSheetRoute<void>(
@@ -2474,9 +2474,9 @@ void main() {
         );
         // The new offset must be applied in the first frame.
         await tester.pump();
-        expect(getSheetTop(tester), testScreenSize.height - 500);
+        expect(getSheetTop(tester), 100);
         await tester.pumpAndSettle();
-        expect(getSheetTop(tester), testScreenSize.height - 500);
+        expect(getSheetTop(tester), 100);
         await expectResponsive(tester, getTapCount: () => tapCount);
       });
 
@@ -2488,7 +2488,7 @@ void main() {
           tester,
           initialOffset: const SheetOffset(1),
         );
-        expect(getSheetTop(tester), testScreenSize.height - 500);
+        expect(getSheetTop(tester), 100);
 
         navigator.push(
           PagedSheetRoute<void>(
@@ -2498,7 +2498,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(getSheetTop(tester), testScreenSize.height - 500);
+        expect(getSheetTop(tester), 100);
         await expectResponsive(tester, getTapCount: () => tapCount);
       });
 
@@ -2517,7 +2517,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(getSheetTop(tester), testScreenSize.height - 500);
+        expect(getSheetTop(tester), 100);
         await expectResponsive(tester, getTapCount: () => tapCount);
       });
 
@@ -2546,7 +2546,7 @@ void main() {
             ),
           ),
         );
-        expect(getSheetTop(tester), testScreenSize.height - 200);
+        expect(getSheetTop(tester), 400);
 
         pages.value = [
           ...pages.value,
@@ -2558,7 +2558,7 @@ void main() {
           ),
         ];
         await tester.pumpAndSettle();
-        expect(getSheetTop(tester), testScreenSize.height - 500);
+        expect(getSheetTop(tester), 100);
         await expectResponsive(tester, getTapCount: () => tapCount);
       });
     });
