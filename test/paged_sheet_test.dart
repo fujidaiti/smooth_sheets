@@ -481,6 +481,263 @@ void main() {
         await tester.pumpAndSettle(frameInterval);
         expect(env.getSheetRect(tester).top, 100);
       });
+
+      testWidgets('The last settled offset is preserved after a pop '
+          'without animation', (
+        tester,
+      ) async {
+        final height = ValueNotifier<double>(500);
+        addTearDown(height.dispose);
+        final env = boilerplate(
+          initialRoute: () => resizableRoute(
+            name: 'a',
+            height: height,
+            initialOffset: const SheetOffset.absolute(300),
+          ),
+        );
+        await tester.pumpWidget(env.testWidget);
+        expect(env.getSheetRect(tester).top, 300);
+
+        await tester.fling(find.byKey(Key('a')), Offset(0, -50), 1000);
+        await tester.pumpAndSettle(frameInterval);
+        expect(env.getSheetRect(tester).top, 100);
+
+        height.value = 300;
+        await tester.pumpAndSettle(frameInterval);
+        expect(env.getSheetRect(tester).top, 300);
+
+        env.getNavigator().push(
+          PagedSheetRoute<void>(
+            transitionDuration: Duration.zero,
+            builder: (_) => _TestPage(key: Key('b'), height: 400),
+          ),
+        );
+        await tester.pumpAndSettle(frameInterval);
+        env.getNavigator().pop();
+        await tester.pumpAndSettle(frameInterval);
+        expect(env.getSheetRect(tester).top, 300);
+
+        height.value = 500;
+        await tester.pumpAndSettle(frameInterval);
+        expect(env.getSheetRect(tester).top, 100);
+      });
+    });
+
+    group('The sheet is at the correct offset after', () {
+      late SheetController controller;
+
+      setUp(() => controller = SheetController());
+      tearDown(() => controller.dispose());
+
+      Future<NavigatorState> pumpSheet(
+        WidgetTester tester, {
+        List<SheetOffset> snaps = const [
+          SheetOffset.absolute(200),
+          SheetOffset(1),
+        ],
+      }) async {
+        final navigatorKey = GlobalKey<NavigatorState>();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SheetViewport(
+              child: PagedSheet(
+                key: Key('sheet'),
+                controller: controller,
+                navigator: Navigator(
+                  key: navigatorKey,
+                  onGenerateRoute: (_) => PagedSheetRoute<void>(
+                    initialOffset: SheetOffset.absolute(200),
+                    snapGrid: SheetSnapGrid(snaps: snaps),
+                    builder: (_) => _TestPage(key: Key('a'), height: 500),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.getTopLeft(find.byId('sheet')).dy, 400);
+        return navigatorKey.currentState!;
+      }
+
+      PagedSheetRoute<void> createRoute({double height = 500}) =>
+          PagedSheetRoute<void>(
+            transitionDuration: Duration(milliseconds: 300),
+            builder: (_) => _TestPage(key: Key('b'), height: height),
+          );
+
+      testWidgets('a route is removed during its push transition', (
+        tester,
+      ) async {
+        final navigator = await pumpSheet(tester);
+        final route = createRoute();
+        navigator.push(route);
+        await tester.pump();
+        await tester.pump(Duration(milliseconds: 200));
+        navigator.removeRoute(route);
+        await tester.pumpAndSettle();
+        expect(find.byId('b'), findsNothing);
+        expect(tester.getTopLeft(find.byId('sheet')).dy, 400);
+      });
+
+      testWidgets('animateTo is called during a pop transition', (
+        tester,
+      ) async {
+        final navigator = await pumpSheet(tester);
+        navigator.push(createRoute());
+        await tester.pumpAndSettle();
+        navigator.pop();
+        await tester.pump();
+        await tester.pump(Duration(milliseconds: 50));
+        unawaited(
+          controller.animateTo(
+            SheetOffset(1),
+            duration: Duration(milliseconds: 100),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byId('b'), findsNothing);
+        expect(tester.getTopLeft(find.byId('sheet')).dy, 100);
+      });
+
+      testWidgets('animateTo is called during a push transition '
+          'and another route is pushed without animation', (tester) async {
+        final navigator = await pumpSheet(tester);
+        navigator.push(createRoute());
+        await tester.pump();
+        await tester.pump(Duration(milliseconds: 50));
+        unawaited(controller.animateTo(SheetOffset(1)));
+        await tester.pump(Duration(milliseconds: 50));
+        navigator.push(
+          PagedSheetRoute<void>(
+            transitionDuration: Duration.zero,
+            initialOffset: SheetOffset.absolute(200),
+            snapGrid: SheetSnapGrid(
+              snaps: [SheetOffset.absolute(200), SheetOffset(1)],
+            ),
+            builder: (_) => _TestPage(key: Key('c'), height: 400),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byId('c'), findsOneWidget);
+        expect(tester.getTopLeft(find.byId('sheet')).dy, 400);
+      });
+
+      testWidgets('animateTo is called during a pop transition '
+          'with a duration shorter than the transition', (tester) async {
+        final navigator = await pumpSheet(
+          tester,
+          snaps: [
+            SheetOffset.absolute(200),
+            SheetOffset.absolute(400),
+            SheetOffset(1),
+          ],
+        );
+        navigator.push(createRoute(height: 300));
+        await tester.pumpAndSettle();
+        navigator.pop();
+        await tester.pump();
+        await tester.pump(Duration(milliseconds: 50));
+
+        var isCompleted = false;
+        unawaited(
+          controller
+              .animateTo(
+                SheetOffset.absolute(400),
+                duration: Duration(milliseconds: 50),
+              )
+              .whenComplete(() => isCompleted = true),
+        );
+        await tester.pump();
+        await tester.pump(Duration(milliseconds: 60));
+        expect(isCompleted, isFalse);
+        await tester.pumpAndSettle(Duration(milliseconds: 16));
+        expect(isCompleted, isTrue);
+        expect(find.byId('b'), findsNothing);
+        expect(tester.getTopLeft(find.byId('sheet')).dy, 200);
+      });
+    });
+
+    group('The last settled offset is restored after a pop '
+        'without animation', () {
+      late ValueNotifier<double> poppedRouteHeight;
+
+      setUp(() => poppedRouteHeight = ValueNotifier(400));
+      tearDown(() => poppedRouteHeight.dispose());
+
+      Future<NavigatorState> pumpSheetAndPushRoute(
+        WidgetTester tester, {
+        ValueChanged<SheetNotification>? onNotification,
+      }) async {
+        final env = boilerplate(
+          initialRoute: () => PagedSheetRoute(
+            initialOffset: SheetOffset.absolute(200),
+            snapGrid: SheetSnapGrid(
+              snaps: [SheetOffset.absolute(200), SheetOffset(1)],
+            ),
+            builder: (_) => _TestPage(key: Key('a'), height: 500),
+          ),
+        );
+        await tester.pumpWidget(
+          NotificationListener<SheetNotification>(
+            onNotification: (notification) {
+              onNotification?.call(notification);
+              return false;
+            },
+            child: env.testWidget,
+          ),
+        );
+        expect(env.getSheetRect(tester).top, 400);
+
+        env.getNavigator().push(
+          PagedSheetRoute<void>(
+            transitionDuration: Duration.zero,
+            builder: (_) => ValueListenableBuilder(
+              valueListenable: poppedRouteHeight,
+              builder: (_, value, _) => _TestPage(key: Key('b'), height: value),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(env.getSheetRect(tester).top, 200);
+        return env.getNavigator();
+      }
+
+      double getSheetTop(WidgetTester tester) =>
+          tester.getRect(find.byType(PagedSheet)).top;
+
+      testWidgets('when the routes have different heights', (tester) async {
+        final navigator = await pumpSheetAndPushRoute(tester);
+        navigator.pop();
+        await tester.pumpAndSettle();
+        expect(getSheetTop(tester), 400);
+      });
+
+      testWidgets('and listeners are notified of the new content size', (
+        tester,
+      ) async {
+        final notifiedMetrics = <SheetMetrics>[];
+        final navigator = await pumpSheetAndPushRoute(
+          tester,
+          onNotification: (it) => notifiedMetrics.add(it.metrics),
+        );
+        notifiedMetrics.clear();
+        navigator.pop();
+        await tester.pumpAndSettle();
+        expect(notifiedMetrics.map((it) => it.offset), [200]);
+        expect(notifiedMetrics.map((it) => it.contentSize.height), [500]);
+      });
+
+      testWidgets('when the routes have the same height', (tester) async {
+        final navigator = await pumpSheetAndPushRoute(tester);
+        // The pop does not change the layout in this case.
+        poppedRouteHeight.value = 500;
+        await tester.pumpAndSettle();
+        expect(getSheetTop(tester), 100);
+
+        navigator.pop();
+        await tester.pumpAndSettle();
+        expect(getSheetTop(tester), 400);
+      });
     });
   });
 

@@ -2,6 +2,7 @@
 /// @docImport 'draggable.dart';
 library;
 
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -364,22 +365,25 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
     );
   }
 
+  @override
+  Future<void> animateTo(
+    SheetOffset newPosition, {
+    Curve curve = Curves.easeInOut,
+    Duration duration = const Duration(milliseconds: 300),
+  }) {
+    // Starting another activity here would leave two animations competing for
+    // the final offset, so let the ongoing transition move the sheet instead.
+    if (activity case final _TransitionActivity transition) {
+      return transition.changeEndOffset(newPosition);
+    }
+    return super.animateTo(newPosition, curve: curve, duration: duration);
+  }
+
   void didEndTransition(_PagedSheetEntry entry) {
     _currentEntry = entry;
     didChangeInternalStateOfEntry(entry);
     if (entry._contentSize != null) {
-      goIdle(
-        targetOffset: entry.snapGrid.getSnapOffsetV2(
-          // The sheet may not have been laid out at the route's final size yet.
-          copyWith(contentSize: entry._contentSize),
-          offset,
-          0,
-          tieBreakers: List.filled(
-            1,
-            entry._lastSettledOffset ?? entry.initialOffset,
-          ),
-        ),
-      );
+      _restoreOffsetOf(entry);
     } else {
       // The new route size is not yet available, so we cannot determine the
       // final sheet offset here. This can occur when the initial route is
@@ -391,6 +395,29 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
       // _PostTransitionWithoutAnimationActivity waits for the size to become
       // available, then updates the offset to the correct value and goes idle.
       beginActivity(_PostTransitionWithoutAnimationActivity(newEntry: entry));
+    }
+  }
+
+  /// Moves the sheet to the last settled offset of the [entry], or to its
+  /// initial offset if it has never settled.
+  void _restoreOffsetOf(_PagedSheetEntry entry) {
+    // The current layout may still have the size of the previous entry.
+    final newLayout = copyWith(contentSize: entry._contentSize);
+    final preferredOffset = entry._lastSettledOffset ?? entry.initialOffset;
+    final targetOffset = entry.snapGrid.getSnapOffsetV2(
+      newLayout,
+      preferredOffset.resolve(newLayout),
+      0,
+      tieBreakers: List.filled(1, preferredOffset),
+    );
+    goIdle(targetOffset: targetOffset);
+
+    // If the size changes, the idle activity updates the offset in the next
+    // layout. Otherwise, the layout does not change, so update it here.
+    final newOffset = targetOffset.resolve(newLayout);
+    if (contentSize == entry._contentSize && newOffset != offset) {
+      offset = newOffset;
+      didUpdateMetrics();
     }
   }
 }
@@ -422,7 +449,13 @@ class _TransitionActivity extends SheetActivity<_PagedSheetModel> {
   final Animation<double> animation;
   final Curve animationCurve;
   late final Animation<double> _effectiveAnimation;
-  late final double _startOffset;
+  late double _startOffset;
+
+  /// The value of [_effectiveAnimation] at which the sheet is at
+  /// [_startOffset].
+  double _startProgress = 0;
+
+  final _completer = Completer<void>();
 
   @override
   bool get shouldIgnorePointer => true;
@@ -446,10 +479,31 @@ class _TransitionActivity extends SheetActivity<_PagedSheetModel> {
     _onAnimationTick();
   }
 
+  /// Makes the sheet move to the [offset] in the rest of the transition.
+  ///
+  /// The returned future completes when the transition ends.
+  Future<void> changeEndOffset(SheetOffset offset) {
+    destinationEntry._lastSettledOffset = offset;
+    _startOffset = owner.offset;
+    _startProgress = _effectiveAnimation.value;
+    return _completer.future;
+  }
+
   @override
   void dispose() {
     _effectiveAnimation.removeListener(_onAnimationTick);
+    _completer.complete();
     super.dispose();
+  }
+
+  double get _progress {
+    final value = _effectiveAnimation.value;
+    if (_startProgress == 0 || value == 1) {
+      return value;
+    }
+    return value <= _startProgress
+        ? 0
+        : (value - _startProgress) / (1 - _startProgress);
   }
 
   void _onAnimationTick() {
@@ -471,7 +525,7 @@ class _TransitionActivity extends SheetActivity<_PagedSheetModel> {
     final newOffset = lerpDouble(
       _startOffset,
       endOffset.resolve(layoutAfterTransition),
-      _effectiveAnimation.value,
+      _progress,
     )!;
     if (newOffset != owner.offset) {
       owner
@@ -511,12 +565,13 @@ class _PostTransitionWithoutAnimationActivity
 
   SheetOffset _effectiveInitialOffset(ViewportLayout layout) {
     assert(layout.contentSize == newEntry._contentSize);
-    assert(newEntry._lastSettledOffset == null);
+    final preferredOffset =
+        newEntry._lastSettledOffset ?? newEntry.initialOffset;
     return newEntry.snapGrid.getSnapOffsetV2(
       layout,
-      newEntry.initialOffset.resolve(layout),
+      preferredOffset.resolve(layout),
       velocity,
-      tieBreakers: List.filled(1, newEntry.initialOffset),
+      tieBreakers: List.filled(1, preferredOffset),
     );
   }
 }
