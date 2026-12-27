@@ -338,7 +338,7 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
     // unchanged, which happens when the new route has the same size as
     // the previous one. The activity must be notified even in that case,
     // because otherwise it never ends and the sheet keeps ignoring pointers.
-    if (activity is _PostTransitionWithoutAnimationActivity) {
+    if (activity is _PostTransitionActivity) {
       activity.applyNewLayout(layout);
     }
   }
@@ -355,6 +355,18 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
     final heightDelta = entry._contentSize!.height - _navigatorSize.height;
     return copyWith(
       contentSize: Size(contentSize.width, contentSize.height + heightDelta),
+    );
+  }
+
+  /// Returns the snap point at which the sheet should rest while the [entry]
+  /// is shown.
+  SheetOffset _getRestingOffset(_PagedSheetEntry entry, ViewportLayout layout) {
+    final preferredOffset = entry._lastSettledOffset ?? entry.initialOffset;
+    return entry.snapGrid.getSnapOffsetV2(
+      layout,
+      preferredOffset.resolve(layout),
+      0,
+      tieBreakers: List.filled(1, preferredOffset),
     );
   }
 
@@ -388,32 +400,23 @@ class _PagedSheetModel extends SheetModel<_PagedSheetModelConfig>
   }
 
   void didEndTransition(_PagedSheetEntry entry) {
+    // The transition may have been interrupted by another activity, such as
+    // animateTo. If so, the sheet should follow that activity instead of
+    // returning to the last settled offset.
+    final isInterrupted =
+        _currentEntry == null && activity is! _TransitionActivity;
+    if (isInterrupted && entry._contentSize != null) {
+      entry._lastSettledOffset =
+          activity.targetOffset ?? SheetOffset.absolute(offset);
+    }
+
     _currentEntry = entry;
     didChangeInternalStateOfEntry(entry);
-    if (entry._contentSize != null) {
-      goIdle(
-        targetOffset: entry.snapGrid.getSnapOffsetV2(
-          // The sheet may not have been laid out at the route's final size yet.
-          _getFinalLayout(entry),
-          offset,
-          0,
-          tieBreakers: List.filled(
-            1,
-            entry._lastSettledOffset ?? entry.initialOffset,
-          ),
-        ),
-      );
-    } else {
-      // The new route size is not yet available, so we cannot determine the
-      // final sheet offset here. This can occur when the initial route is
-      // pushed to the Navigator stack, or when the route changes without
-      // animation (e.g., via Navigator.replace()).
-      //
-      // In these cases, didEndTransition is called before the layout phase
-      // where the new route is first laid out.
-      // _PostTransitionWithoutAnimationActivity waits for the size to become
-      // available, then updates the offset to the correct value and goes idle.
-      beginActivity(_PostTransitionWithoutAnimationActivity(newEntry: entry));
+    beginActivity(_PostTransitionActivity(entry: entry));
+    // Unless the navigator is going to be resized, there may be no further
+    // layout to notify the activity of.
+    if (entry._contentSize != null && entry._contentSize == _navigatorSize) {
+      activity.applyNewLayout(this);
     }
   }
 }
@@ -481,18 +484,11 @@ class _TransitionActivity extends SheetActivity<_PagedSheetModel> {
       return;
     }
 
-    final layoutAfterTransition = owner._getFinalLayout(destinationEntry);
-    final preferredEndOffset =
-        destinationEntry._lastSettledOffset ?? destinationEntry.initialOffset;
-    final endOffset = destinationEntry.snapGrid.getSnapOffset(
-      layoutAfterTransition,
-      preferredEndOffset.resolve(layoutAfterTransition),
-      0,
-    );
-
+    final finalLayout = owner._getFinalLayout(destinationEntry);
+    final endOffset = owner._getRestingOffset(destinationEntry, finalLayout);
     final newOffset = lerpDouble(
       _startOffset,
-      endOffset.resolve(layoutAfterTransition),
+      endOffset.resolve(finalLayout),
       _effectiveAnimation.value,
     )!;
     if (newOffset != owner.offset) {
@@ -503,42 +499,30 @@ class _TransitionActivity extends SheetActivity<_PagedSheetModel> {
   }
 }
 
-class _PostTransitionWithoutAnimationActivity
-    extends SheetActivity<_PagedSheetModel> {
-  _PostTransitionWithoutAnimationActivity({required this.newEntry});
+/// Waits until the [entry] is laid out at its final size, then moves the sheet
+/// to the resting offset of the [entry] and goes idle.
+class _PostTransitionActivity extends SheetActivity<_PagedSheetModel> {
+  _PostTransitionActivity({required this.entry});
 
-  final _PagedSheetEntry newEntry;
+  final _PagedSheetEntry entry;
 
   @override
   bool get shouldIgnorePointer => true;
 
   @override
-  void init(_PagedSheetModel owner) {
-    super.init(owner);
-    assert(newEntry._contentSize == null);
-  }
-
-  @override
   double dryApplyNewLayout(ViewportLayout layout) =>
-      _effectiveInitialOffset(layout).resolve(layout);
+      owner._getRestingOffset(entry, layout).resolve(layout);
 
   @override
   void applyNewLayout(ViewportLayout? oldLayout) {
-    final targetOffset = _effectiveInitialOffset(owner);
-    owner
-      ..offset = targetOffset.resolve(owner)
-      ..didUpdateMetrics()
-      ..goIdle(targetOffset: targetOffset);
-  }
-
-  SheetOffset _effectiveInitialOffset(ViewportLayout layout) {
-    assert(newEntry._lastSettledOffset == null);
-    return newEntry.snapGrid.getSnapOffsetV2(
-      layout,
-      newEntry.initialOffset.resolve(layout),
-      velocity,
-      tieBreakers: List.filled(1, newEntry.initialOffset),
-    );
+    final targetOffset = owner._getRestingOffset(entry, owner);
+    final newOffset = targetOffset.resolve(owner);
+    if (!owner.hasMetrics || newOffset != owner.offset) {
+      owner
+        ..offset = newOffset
+        ..didUpdateMetrics();
+    }
+    owner.goIdle(targetOffset: targetOffset);
   }
 }
 
