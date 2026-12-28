@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.1 - 2026-12-28
+- fix: PagedSheet stops responding after switching to a route of the same height without animation ([#679](https://github.com/fujidaiti/smooth_sheets/pull/679)) - [4f7256d](https://github.com/fujidaiti/smooth_sheets/commit/4f7256dfb08115ed885835d3d3df0a47f80fd8eb)
+- fix: Sheet follows the wrong snap point when snap points overlap ([#677](https://github.com/fujidaiti/smooth_sheets/pull/677)) - [26a9f86](https://github.com/fujidaiti/smooth_sheets/commit/26a9f86251aa649a6a168188ab57a7c537cd4b38)
+
+
+See [the release note](https://github.com/fujidaiti/smooth_sheets/releases/tag/v1.4.1) for more details.
+
 ## 1.4.0 - 2026-11-23
 - feat: Add onDismiss callback to SheetKeyboardDismissible ([#663](https://github.com/fujidaiti/smooth_sheets/pull/663)) - [8eb87ef](https://github.com/fujidaiti/smooth_sheets/commit/8eb87efbadf5a5b9c6ae61b6e3c8fafc5500afad)
 - fix: Sheet offset lags behind its height for one frame when the iOS swipe back gesture starts ([#666](https://github.com/fujidaiti/smooth_sheets/pull/666)) - [6115af7](https://github.com/fujidaiti/smooth_sheets/commit/6115af7d26709b8e3d2f1d95c91c3f3bc412600d)
